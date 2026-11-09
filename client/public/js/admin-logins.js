@@ -138,6 +138,7 @@ function handleEmployeeChange(selectElem) {
     // Vô hiệu hóa cả 2 nút Tạo và Xóa
     setButtonState(btnCreateLogin, false);
     setButtonState(btnDeleteLogin, false);
+    if (btnDeleteLogin) btnDeleteLogin.title = '';
 
     // Cập nhật nhãn Custom Select về mặc định
     updateCustomSelectLabel(null, null);
@@ -186,6 +187,9 @@ function handleEmployeeChange(selectElem) {
     const currentUsername = (window.CURRENT_USERNAME || '').trim().toLowerCase();
     const isCurrent = currentUsername && username && username.trim().toLowerCase() === currentUsername;
     setButtonState(btnDeleteLogin, !isCurrent);
+    if (btnDeleteLogin) {
+      btnDeleteLogin.title = isCurrent ? 'Không thể xóa tài khoản đang đăng nhập' : 'Xóa tài khoản này';
+    }
 
   } else {
     // NHÂN VIÊN CHƯA CÓ TÀI KHOẢN:
@@ -218,6 +222,7 @@ function handleEmployeeChange(selectElem) {
     // Kích hoạt nút Tạo username, vô hiệu hóa nút Xóa
     setButtonState(btnCreateLogin, true);
     setButtonState(btnDeleteLogin, false);
+    if (btnDeleteLogin) btnDeleteLogin.title = '';
   }
 }
 
@@ -257,7 +262,7 @@ async function handleFormSubmit(event) {
   }
 
   if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-    showToast('warning', 'Tên đăng nhập chỉ được chứa chữ cái, chữ số và dấu gạch dưới (_).');
+    showToast('warning', 'Tên đăng nhập chỉ được chứa chữ cái, chữ số và dấu gạch dưới.');
     usernameInput.focus();
     return;
   }
@@ -335,7 +340,7 @@ function triggerDeleteLogin(username, hoten) {
   // Kiểm tra an toàn: Không cho phép tự xóa tài khoản đang đăng nhập
   const currentUsername = (window.CURRENT_USERNAME || '').trim().toLowerCase();
   if (currentUsername && username.trim().toLowerCase() === currentUsername) {
-    showToast('warning', 'Không được phép xóa tài khoản đang đăng nhập trong phiên làm việc hiện tại.');
+    showToast('warning', 'Không thể xóa tài khoản đang đăng nhập.');
     return;
   }
 
@@ -517,14 +522,14 @@ function renderActiveLoginsTable() {
 
     return `
       <tr class="hover:bg-blue-50/40 transition cursor-pointer" onclick="selectEmployeeFromTable(${item.MANV})">
-        <td class="px-3.5 py-2.5 font-mono font-bold text-[#0088ff]">
+        <td class="px-3.5 py-2.5 font-bold text-[#0088ff]">
           ${item.MANV}
         </td>
         <td class="px-3.5 py-2.5 font-medium text-slate-800">
           ${item.HoTen}
           ${isCurrent ? '<span class="ml-1.5 text-[10px] bg-blue-100 text-[#0088ff] font-bold px-1.5 py-0.5 rounded">(Bạn)</span>' : ''}
         </td>
-        <td class="px-3.5 py-2.5 font-mono text-slate-700 font-semibold">
+        <td class="px-3.5 py-2.5 text-slate-700 font-semibold">
           ${item.Username}
         </td>
         <td class="px-3.5 py-2.5 text-center">
@@ -542,7 +547,10 @@ function renderActiveLoginsTable() {
                 <i class="fa-solid fa-trash-can"></i>
               </button>
             ` : `
-              <span title="Không thể xóa tài khoản của chính mình" class="w-8 h-8 flex items-center justify-center text-slate-300">
+              <span 
+                title="Không thể xóa tài khoản đang đăng nhập" 
+                class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 bg-slate-100/70 border border-slate-200/50 cursor-not-allowed select-none transition"
+              >
                 <i class="fa-solid fa-lock text-xs"></i>
               </span>
             `}

@@ -10,7 +10,8 @@
     "db:update": "node server/scripts/updateDatabase.js",
     "test:login": "node server/scripts/testLoginFeature.js",
     "test:employee": "node server/scripts/testEmployeeFeature.js",
-    "test": "node server/scripts/testLoginFeature.js && node server/scripts/testEmployeeFeature.js"
+    "test:material": "node server/scripts/testMaterialFeature.js",
+    "test": "node server/scripts/testLoginFeature.js && node server/scripts/testEmployeeFeature.js && node server/scripts/testMaterialFeature.js"
   },
   "keywords": [
     "qlvt",

@@ -65,7 +65,7 @@ BEGIN
 
     IF @MANV IS NULL
     BEGIN
-        THROW 50001, N'Không thể xác định mã nhân viên từ định danh bảo mật (Database User Name phải là Mã NV)!', 1;
+        THROW 50001, N'Không thể xác định mã nhân viên từ định danh bảo mật.', 1;
     END
 
     -- Kiểm tra MANV có tồn tại trong bảng Nhanvien

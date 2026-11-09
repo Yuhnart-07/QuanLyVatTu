@@ -1,5 +1,4 @@
 // ====================================================================================
-// DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
 // File: server/routes/adminRoutes.js
 // Mô tả: Định tuyến các chức năng Quản trị hệ thống (Chỉ dành cho Admin).
 //         Luồng: Route -> Validator Middleware -> Controller

@@ -32,10 +32,10 @@ BEGIN
         RETURN;
     END
 
-    -- 2. Kiểm tra ràng buộc BR01: Lương tối thiểu 5,000,000 VNĐ
+    -- 2. Kiểm tra lương tối thiểu 5,000,000 VNĐ
     IF @LUONG IS NOT NULL AND @LUONG < 5000000
     BEGIN
-        THROW 50001, N'Lương nhân viên phải tối thiểu từ 5,000,000 VNĐ (BR01).', 1;
+        THROW 50001, N'Lương nhân viên phải tối thiểu từ 5,000,000 VNĐ.', 1;
         RETURN;
     END
 

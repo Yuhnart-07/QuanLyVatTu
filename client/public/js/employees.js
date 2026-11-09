@@ -57,7 +57,8 @@ function initEmployeeDataFromDOM() {
         DIACHI: row.getAttribute('data-diachi') || '',
         NGAYSINH: row.getAttribute('data-ngaysinh') || '',
         LUONG: parseFloat(row.getAttribute('data-luong')) || 0,
-        GHICHU: row.getAttribute('data-ghichu') || ''
+        GHICHU: row.getAttribute('data-ghichu') || '',
+        DA_LAP_PHIEU: parseInt(row.getAttribute('data-da-lap-phieu'), 10) === 1
       });
     });
   }
@@ -149,10 +150,11 @@ function renderPaginatedTable() {
           data-diachi="${escapeHtml(emp.DIACHI || '')}" 
           data-ngaysinh="${emp.NGAYSINH ? emp.NGAYSINH.split('T')[0] : ''}" 
           data-luong="${emp.LUONG || 0}" 
-          data-ghichu="${escapeHtml(emp.GHICHU || '')}">
+          data-ghichu="${escapeHtml(emp.GHICHU || '')}"
+          data-da-lap-phieu="${emp.DA_LAP_PHIEU ? 1 : 0}">
         
         <!-- Mã NV -->
-        <td class="sapo-cell-code font-bold font-mono text-slate-900">
+        <td class="sapo-cell-code font-bold text-slate-900">
           ${emp.MANV}
         </td>
 
@@ -174,7 +176,7 @@ function renderPaginatedTable() {
         </td>
 
         <!-- Ngày sinh -->
-        <td class="text-slate-600 font-mono text-xs">
+        <td class="text-slate-600 text-xs">
           ${formattedDate}
         </td>
 
@@ -188,15 +190,21 @@ function renderPaginatedTable() {
           ${escapeHtml(emp.GHICHU || '-')}
         </td>
 
-        <!-- Nút Thao tác -->
+        <!-- Nút Thao tác (Khóa xóa nếu đã lập chứng từ - BR11) -->
         <td class="text-center">
           <div class="inline-flex items-center space-x-1">
             <button onclick="editEmployee(${emp.MANV})" class="sapo-btn-icon" title="Chỉnh sửa hồ sơ">
               <i class="fa-regular fa-pen-to-square text-sm"></i>
             </button>
-            <button onclick="deleteEmployee(${emp.MANV}, '${escapeJs(fullName)}')" class="sapo-btn-icon delete" title="Xóa nhân viên">
-              <i class="fa-regular fa-trash-can text-sm"></i>
-            </button>
+            ${emp.DA_LAP_PHIEU ? `
+              <span class="sapo-btn-icon locked cursor-not-allowed inline-flex items-center justify-center text-slate-400 select-none" title="Không thể xóa nhân viên đã lập chứng từ">
+                <i class="fa-solid fa-lock text-xs"></i>
+              </span>
+            ` : `
+              <button onclick="deleteEmployee(${emp.MANV}, '${escapeJs(fullName)}')" class="sapo-btn-icon delete" title="Xóa nhân viên">
+                <i class="fa-regular fa-trash-can text-sm"></i>
+              </button>
+            `}
           </div>
         </td>
       </tr>
@@ -239,7 +247,7 @@ function updatePaginationControls(total, totalPages, start, end) {
     const pages = getPaginationPageList(currentPage, totalPages);
     pageContainer.innerHTML = pages.map(p => {
       if (p === '...') {
-        return `<span class="px-1 text-slate-400 font-mono">...</span>`;
+        return `<span class="px-1 text-slate-400">...</span>`;
       }
       const isActive = (p === currentPage);
       if (isActive) {
@@ -398,19 +406,19 @@ function openCreateEmployeeModal() {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">
-              Mã Nhân Viên (MANV) <span class="text-rose-500">*</span>
+              Mã Nhân Viên <span class="text-rose-500">*</span>
             </label>
             <input type="number" id="inpManv" name="manv" value="${nextManv}" min="1" required
-              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0088ff]/20 focus:border-[#0088ff] transition">
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0088ff]/20 focus:border-[#0088ff] transition">
             <span class="text-[11px] text-slate-400 mt-0.5 block">Số nguyên dương duy nhất trong CSDL.</span>
           </div>
 
           <div>
             <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">
-              Lương Cơ Bản (VNĐ) <span class="text-rose-500">*</span>
+              Lương Cơ Bản <span class="text-rose-500">*</span>
             </label>
             <input type="number" id="inpLuong" name="luong" value="5000000" min="5000000" step="500000" required
-              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-mono font-semibold text-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0088ff]/20 focus:border-[#0088ff] transition">
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-semibold text-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0088ff]/20 focus:border-[#0088ff] transition">
             <span class="text-[11px] text-amber-600 mt-0.5 block font-medium">
               <i class="fa-solid fa-triangle-exclamation mr-1"></i>Lương tối thiểu 5,000,000 VNĐ.
             </span>
@@ -500,19 +508,19 @@ async function editEmployee(manv) {
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                Mã Nhân Viên (MANV)
+                Mã Nhân Viên
               </label>
               <input type="text" value="${emp.MANV}" disabled
-                class="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-lg text-sm font-mono font-bold text-slate-500 cursor-not-allowed">
+                class="w-full px-3 py-2 bg-slate-100 border border-slate-200 rounded-lg text-sm font-bold text-slate-500 cursor-not-allowed">
               <span class="text-[11px] text-slate-400 mt-0.5 block">Mã số nhân viên không được thay đổi.</span>
             </div>
 
             <div>
               <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">
-                Lương Cơ Bản (VNĐ) <span class="text-rose-500">*</span>
+                Lương Cơ Bản <span class="text-rose-500">*</span>
               </label>
               <input type="number" id="inpLuong" name="luong" value="${emp.LUONG || 5000000}" min="5000000" step="500000" required
-                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-mono font-semibold text-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0088ff]/20 focus:border-[#0088ff] transition">
+                class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-semibold text-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0088ff]/20 focus:border-[#0088ff] transition">
               <span class="text-[11px] text-amber-600 mt-0.5 block font-medium">
                 <i class="fa-solid fa-triangle-exclamation mr-1"></i>Lương tối thiểu 5,000,000 VNĐ.
               </span>
@@ -580,7 +588,7 @@ async function editEmployee(manv) {
       </form>
     `;
 
-    openModal(`Cập Nhật Nhân Viên: ${emp.HO} ${emp.TEN} (#${emp.MANV})`, modalHtml, 'max-w-xl');
+    openModal(`Cập Nhật Nhân Viên: ${emp.HO} ${emp.TEN} - Mã ${emp.MANV}`, modalHtml, 'max-w-xl');
   } catch (err) {
     // apiRequest đã hiển thị toast error
   }
@@ -612,7 +620,7 @@ async function handleEmployeeSubmit(e, action, manv = null) {
     return;
   }
   if (isNaN(luong) || luong < 5000000) {
-    showToast('error', 'Lương nhân viên phải là số và tối thiểu từ 5,000,000 VNĐ (BR01).');
+    showToast('error', 'Lương nhân viên phải là số và tối thiểu từ 5,000,000 VNĐ.');
     form.luong.focus();
     return;
   }
@@ -677,7 +685,7 @@ async function handleEmployeeSubmit(e, action, manv = null) {
 function deleteEmployee(manv, fullName) {
   showConfirm({
     title: 'Xác nhận xóa nhân viên?',
-    message: `Bạn có chắc chắn muốn xóa nhân viên <b>${escapeHtml(fullName)}</b> (Mã NV: <b>${manv}</b>)?`,
+    message: `Bạn có chắc chắn muốn xóa nhân viên <b>${escapeHtml(fullName)}</b>, mã số <b>${manv}</b> không?`,
     confirmText: 'Đồng ý xóa',
     confirmClass: 'btn-sapo-delete',
     onConfirm: async () => {

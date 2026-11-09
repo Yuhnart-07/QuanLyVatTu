@@ -26,12 +26,12 @@ BEGIN
         RETURN;
     END
 
-    -- 2. Kiểm tra ràng buộc BR11: Không xóa nếu đã lập Đơn đặt hàng, Phiếu nhập hoặc Phiếu xuất
+    -- 2. Chặn xóa nếu đã lập Đơn đặt hàng, Phiếu nhập hoặc Phiếu xuất
     IF EXISTS (SELECT 1 FROM dbo.DatHang WHERE MANV = @MANV)
        OR EXISTS (SELECT 1 FROM dbo.PhieuNhap WHERE MANV = @MANV)
        OR EXISTS (SELECT 1 FROM dbo.PhieuXuat WHERE MANV = @MANV)
     BEGIN
-        THROW 50001, N'Không thể xóa nhân viên này vì đã đứng tên lập Đơn đặt hàng, Phiếu nhập hoặc Phiếu xuất (BR11).', 1;
+        THROW 50001, N'Không thể xóa nhân viên này vì đã đứng tên lập Đơn đặt hàng, Phiếu nhập hoặc Phiếu xuất.', 1;
         RETURN;
     END
 

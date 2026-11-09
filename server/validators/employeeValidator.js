@@ -56,7 +56,7 @@ function validateCreate(req, res, next) {
     return res.status(400).json({
       success: false,
       errorCode: 'INVALID_LUONG',
-      message: 'Lương nhân viên phải là số và tối thiểu từ 5,000,000 VNĐ (BR01).'
+      message: 'Lương nhân viên phải là số và tối thiểu từ 5,000,000 VNĐ.'
     });
   }
 
@@ -132,7 +132,7 @@ function validateUpdate(req, res, next) {
     return res.status(400).json({
       success: false,
       errorCode: 'INVALID_LUONG',
-      message: 'Lương nhân viên phải là số và tối thiểu từ 5,000,000 VNĐ (BR01).'
+      message: 'Lương nhân viên phải là số và tối thiểu từ 5,000,000 VNĐ.'
     });
   }
 

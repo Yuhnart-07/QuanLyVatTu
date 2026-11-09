@@ -21,7 +21,7 @@ exports.getAllLogins = async () => {
 };
 
 /**
- * Tạo Login SQL Server, Database User (tên MANV) và gán Role theo quy trình 5 bước chuẩn
+ * Tạo Login SQL Server, Database User (tên MANV) và gán Role 
  * Gọi Stored Procedure: sp_TaoLogin
  * @param {Object} param0 { manv, username, password, role }
  * @returns {Promise<boolean>}

@@ -500,6 +500,9 @@ SQL Server (OPENJSON + Xử lý Transaction)
 ```
 
 ---
+## LƯU Ý: 
+Luôn đưa bản kế hoạch hướng đi và chờ người dùng duyệt rồi mới tiến hành viết code 
+
 
 ## 4 RULE CỐT LÕI BẮT BUỘC TUÂN THỦ
 

@@ -33,11 +33,14 @@
   --sapo-warning-light: #fffbeb;
 }
 
+body, input, textarea, select, button {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: -0.01em;
+}
+
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   background-color: var(--sapo-bg);
   color: var(--sapo-text-main);
-  letter-spacing: -0.01em;
 }
 
 /* ====================================================================================
@@ -100,13 +103,11 @@ body {
 
 /* Kiểu định dạng cho ô dữ liệu số & mã */
 .sapo-cell-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-weight: 600;
   color: var(--sapo-primary);
 }
 
 .sapo-cell-amount {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-weight: 600;
   text-align: right;
   white-space: nowrap;
@@ -244,6 +245,17 @@ body {
 .sapo-btn-icon.delete:hover {
   background-color: var(--sapo-danger-light);
   color: var(--sapo-danger);
+}
+
+.sapo-btn-icon.locked {
+  cursor: not-allowed;
+  color: #94a3b8;
+  opacity: 0.85;
+}
+
+.sapo-btn-icon.locked:hover {
+  background-color: #f1f5f9;
+  color: #64748b;
 }
 
 /* ====================================================================================
@@ -402,7 +414,6 @@ body {
   padding: 2px 6px;
   font-size: 10px;
   font-weight: 600;
-  font-family: ui-monospace, monospace;
   background-color: #e2e8f0;
   color: #64748b;
   border-radius: 4px;
