@@ -5,17 +5,22 @@
      Quy chuẩn: SQL Server Security (Rule 04) - Dropdown chọn NV, Username, Password, Role Admin/NV
      ==================================================================================== -->
 
+<% const isAdmin = (typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'Admin'); %>
 <div class="space-y-6">
 
   <!-- 1. TIÊU ĐỀ TRANG VÀ MÔ TẢ CHỨC NĂNG -->
   <div class="flex items-center justify-between pb-4 border-b border-slate-200">
     <div class="flex items-center space-x-3">
       <div class="w-10 h-10 rounded-xl bg-[#0088ff]/10 text-[#0088ff] flex items-center justify-center font-bold text-lg shadow-sm">
-        <i class="fa-solid fa-user-shield"></i>
+        <i class="fa-solid <%= isAdmin ? 'fa-user-shield' : 'fa-users' %>"></i>
       </div>
       <div>
-        <h1 class="text-xl font-bold text-slate-800 tracking-tight">Quản Lý Tài Khoản Đăng Nhập</h1>
-        <p class="text-xs text-slate-500 mt-0.5">Khởi tạo và thu hồi tài khoản, phân quyền Admin và Nhân viên</p>
+        <h1 class="text-xl font-bold text-slate-800 tracking-tight">
+          <%= isAdmin ? 'Quản Lý Tài Khoản Đăng Nhập' : 'Danh Sách Tài Khoản Hệ Thống' %>
+        </h1>
+        <p class="text-xs text-slate-500 mt-0.5">
+          <%= isAdmin ? 'Khởi tạo và thu hồi tài khoản, phân quyền Admin và Nhân viên' : 'Tra cứu danh sách tài khoản và vai trò người dùng trong hệ thống' %>
+        </p>
       </div>
     </div>
   </div>
@@ -23,6 +28,7 @@
   <!-- 2. KHUNG FORM THAO TÁC CHÍNH (CHUẨN MỤC 3.1) -->
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
+    <% if (isAdmin) { %>
     <!-- CỘT TRÁI: FORM NHẬP LIỆU CHUẨN 3.1 (Chiếm 5/12 cột màn hình lớn) -->
     <div class="lg:col-span-5">
       <div class="sapo-card p-6 space-y-5 sticky top-4">
@@ -238,9 +244,10 @@
         </form>
       </div>
     </div>
+    <% } %>
 
-    <!-- CỘT PHẢI: BẢNG DANH SÁCH TÀI KHOẢN ĐÃ CẤP TRÊN SQL SERVER (Chiếm 7/12 cột) -->
-    <div class="lg:col-span-7">
+    <!-- CỘT BẢNG: DANH SÁCH TÀI KHOẢN (Chiếm 7/12 nếu là Admin, chiếm 12/12 nếu là Nhân viên) -->
+    <div class="<%= isAdmin ? 'lg:col-span-7' : 'lg:col-span-12' %>">
       <div class="sapo-card p-6 space-y-4">
         
         <!-- Header bảng -->
@@ -277,7 +284,9 @@
                 <th class="px-3.5 py-2.5">Họ và tên</th>
                 <th class="px-3.5 py-2.5">Tên đăng nhập</th>
                 <th class="px-3.5 py-2.5 text-center">Vai trò</th>
-                <th class="px-3.5 py-2.5 text-center">Thao tác</th>
+                <% if (isAdmin) { %>
+                  <th class="px-3.5 py-2.5 text-center">Thao tác</th>
+                <% } %>
               </tr>
             </thead>
             <tbody id="loginTableBody" class="divide-y divide-slate-100">
@@ -286,9 +295,11 @@
           </table>
         </div>
 
-        <div class="text-[11px] text-slate-400 italic pt-1">
-          <span>* Click vào một dòng trên bảng để nạp thông tin lên form phía trên.</span>
-        </div>
+        <% if (isAdmin) { %>
+          <div class="text-[11px] text-slate-400 italic pt-1">
+            <span>* Click vào một dòng trên bảng để nạp thông tin lên form phía trên.</span>
+          </div>
+        <% } %>
 
       </div>
     </div>
@@ -302,5 +313,6 @@
   // Khởi tạo dữ liệu ban đầu từ Server render sang Client
   window.INITIAL_LOGINS = <%- JSON.stringify(typeof logins !== 'undefined' ? logins : []) %>;
   window.CURRENT_USERNAME = "<%= (typeof currentUser !== 'undefined' && currentUser && currentUser.username) ? currentUser.username : '' %>";
+  window.IS_ADMIN = <%= isAdmin ? 'true' : 'false' %>;
 </script>
 <script src="/js/admin-logins.js"></script>

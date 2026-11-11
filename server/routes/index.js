@@ -32,8 +32,8 @@ router.use('/receipts', authMiddleware, require('./receiptRoutes'));
 router.use('/issues', authMiddleware, require('./issueRoutes'));
 router.use('/reports', authMiddleware, require('./reportRoutes'));
 
-// Admin only routes: Quản trị login, sao lưu phục hồi
-router.use('/admin', authMiddleware, requireAdmin, require('./adminRoutes'));
+// Phân hệ quản trị / tra cứu hệ thống (bảo vệ đăng nhập, phân quyền chi tiết trong adminRoutes)
+router.use('/admin', authMiddleware, require('./adminRoutes'));
 
 // Trang chủ mặc định
 router.get('/', authMiddleware, (req, res) => {

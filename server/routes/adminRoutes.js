@@ -10,32 +10,33 @@
 const express = require('express');
 const router = express.Router();
 const adminController = require('../controllers/adminController');
+const { requireAdmin } = require('../middlewares/roleMiddleware');
 const { validateCreateLogin, validateDeleteLogin } = require('../validators/adminValidator');
 
 // ------------------------------------------------------------------------------------
-// PHÂN HỆ QUẢN LÝ TÀI KHOẢN ĐĂNG NHẬP (MỤC 3.1)
+// PHÂN HỆ QUẢN LÝ / TRA CỨU TÀI KHOẢN ĐĂNG NHẬP (MỤC 3.1)
 // ------------------------------------------------------------------------------------
 
-// Hiển thị Form Tạo / Xóa Login và Bảng đối soát tài khoản
+// Hiển thị Danh sách tài khoản (cho phép cả Admin và Nhân viên xem)
 router.get('/logins', adminController.showLogins);
 
-// Tạo mới tài khoản Login SQL Server (qua Validator kiểm tra dữ liệu sạch)
-router.post('/logins', validateCreateLogin, adminController.createLogin);
+// Tạo mới tài khoản Login SQL Server (Chỉ Admin mới có quyền)
+router.post('/logins', requireAdmin, validateCreateLogin, adminController.createLogin);
 
-// Xóa tài khoản Login SQL Server (qua Validator kiểm tra tên tài khoản hợp lệ)
-router.delete('/logins/:username', validateDeleteLogin, adminController.deleteLogin);
+// Xóa tài khoản Login SQL Server (Chỉ Admin mới có quyền)
+router.delete('/logins/:username', requireAdmin, validateDeleteLogin, adminController.deleteLogin);
 
 // ------------------------------------------------------------------------------------
-// PHÂN HỆ SAO LƯU & PHỤC HỒI CSDL (MỤC 3.2)
+// PHÂN HỆ SAO LƯU & PHỤC HỒI CSDL (MỤC 3.2 - CHỈ DÀNH CHO ADMIN)
 // ------------------------------------------------------------------------------------
 
 // Hiển thị danh sách các bản backup
-router.get('/backup-restore', adminController.showBackupRestore);
+router.get('/backup-restore', requireAdmin, adminController.showBackupRestore);
 
 // Thực thi sao lưu CSDL ra file .bak
-router.post('/backup', adminController.backupDatabase);
+router.post('/backup', requireAdmin, adminController.backupDatabase);
 
 // Thực thi phục hồi CSDL theo mốc thời gian
-router.post('/restore', adminController.restoreDatabase);
+router.post('/restore', requireAdmin, adminController.restoreDatabase);
 
 module.exports = router;

@@ -97,30 +97,31 @@
         </div>
       </div>
 
-      <!-- KHỐI 4: QUẢN TRỊ HỆ THỐNG (CHỈ DÀNH CHO ADMIN - BR12) -->
-      <% if (typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'Admin') { %>
+      <!-- KHỐI 4: QUẢN TRỊ HỆ THỐNG / TRA CỨU HỆ THỐNG (PHÂN QUYỀN THEO ROLE) -->
+      <% if (typeof currentUser !== 'undefined' && currentUser) { %>
+        <% const isAdmin = currentUser.role === 'Admin'; %>
         <div>
           <div class="text-[10.5px] font-bold text-amber-500 uppercase tracking-wider px-3 mb-1.5 flex items-center justify-between">
-            <span>Quản trị hệ thống</span>
-            <i class="fa-solid fa-shield-halved text-[10px]"></i>
+            <span><%= isAdmin ? 'Quản trị hệ thống' : 'Tra cứu hệ thống' %></span>
+            <i class="fa-solid <%= isAdmin ? 'fa-shield-halved' : 'fa-magnifying-glass' %> text-[10px]"></i>
           </div>
           <div class="space-y-1">
-            <!-- Quản lý tài khoản -->
+            <!-- Quản lý tài khoản / Danh sách tài khoản -->
             <a 
               href="/admin/logins" 
               class="flex items-center space-x-3 px-3 py-2 rounded-lg text-xs font-medium transition <%= (typeof path !== 'undefined' && path.startsWith('/admin/logins')) ? 'bg-[#0088ff]/15 text-[#0088ff] font-semibold border-l-2 border-[#0088ff]' : 'text-slate-400 hover:text-white hover:bg-[#1f2937]' %>"
             >
-              <i class="fa-solid fa-user-gear w-4 text-center"></i>
-              <span>Quản lý tài khoản</span>
+              <i class="fa-solid <%= isAdmin ? 'fa-user-gear' : 'fa-users' %> w-4 text-center"></i>
+              <span><%= isAdmin ? 'Quản lý tài khoản' : 'Danh sách tài khoản' %></span>
             </a>
 
-            <!-- Sao lưu & Phục hồi CSDL -->
+            <!-- Sao lưu - Phục hồi / Danh sách các bản sao lưu -->
             <a 
               href="/admin/backup-restore" 
               class="flex items-center space-x-3 px-3 py-2 rounded-lg text-xs font-medium transition <%= (typeof path !== 'undefined' && path.startsWith('/admin/backup')) ? 'bg-[#0088ff]/15 text-[#0088ff] font-semibold border-l-2 border-[#0088ff]' : 'text-slate-400 hover:text-white hover:bg-[#1f2937]' %>"
             >
               <i class="fa-solid fa-database w-4 text-center"></i>
-              <span>Sao lưu - Phục hồi</span>
+              <span><%= isAdmin ? 'Sao lưu - Phục hồi' : 'Danh sách các bản sao lưu' %></span>
             </a>
           </div>
         </div>

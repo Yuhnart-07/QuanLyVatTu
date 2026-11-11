@@ -387,11 +387,16 @@ function triggerDeleteLogin(username, hoten) {
  */
 function selectEmployeeFromTable(manv) {
   const employeeSelect = document.getElementById('employeeSelect');
+  if (!employeeSelect) return;
+
   employeeSelect.value = manv;
   handleEmployeeChange(employeeSelect);
 
   // Cuộn nhẹ lên đầu form trên thiết bị di động
-  document.getElementById('loginManageForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const formElem = document.getElementById('loginManageForm');
+  if (formElem) {
+    formElem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 }
 
 /**
@@ -408,34 +413,38 @@ async function reloadLoginsData(keepSelectedManv = null) {
     if (data.success && Array.isArray(data.logins)) {
       allLoginsData = data.logins;
       
-      // 1. Cập nhật lại các lựa chọn trong Dropdown
+      // 1. Cập nhật lại các lựa chọn trong Dropdown nếu tồn tại (chỉ Admin)
       const employeeSelect = document.getElementById('employeeSelect');
-      employeeSelect.innerHTML = '<option value="" disabled selected>-- Chọn nhân viên để cấp / quản lý tài khoản --</option>';
+      if (employeeSelect) {
+        employeeSelect.innerHTML = '<option value="" disabled selected>-- Chọn nhân viên để cấp / quản lý tài khoản --</option>';
 
-      allLoginsData.forEach(nv => {
-        const opt = document.createElement('option');
-        opt.value = nv.MANV;
-        opt.setAttribute('data-has-login', nv.HasLogin ? '1' : '0');
-        opt.setAttribute('data-username', nv.Username || '');
-        opt.setAttribute('data-role', nv.Role || '');
-        opt.setAttribute('data-hoten', nv.HoTen);
-        opt.textContent = `${nv.HoTen} (Mã NV: ${nv.MANV}) • ${nv.HasLogin ? 'Đã có tài khoản' : 'Chưa có tài khoản'}`;
-        employeeSelect.appendChild(opt);
-      });
+        allLoginsData.forEach(nv => {
+          const opt = document.createElement('option');
+          opt.value = nv.MANV;
+          opt.setAttribute('data-has-login', nv.HasLogin ? '1' : '0');
+          opt.setAttribute('data-username', nv.Username || '');
+          opt.setAttribute('data-role', nv.Role || '');
+          opt.setAttribute('data-hoten', nv.HoTen);
+          opt.textContent = `${nv.HoTen} (Mã NV: ${nv.MANV}) • ${nv.HasLogin ? 'Đã có tài khoản' : 'Chưa có tài khoản'}`;
+          employeeSelect.appendChild(opt);
+        });
 
-      // 2. Cập nhật lại Bảng danh sách, Custom Dropdown và Badge số lượng
-      renderCustomSelectOptions();
+        if (typeof renderCustomSelectOptions === 'function') {
+          renderCustomSelectOptions();
+        }
+
+        if (keepSelectedManv) {
+          employeeSelect.value = keepSelectedManv;
+          handleEmployeeChange(employeeSelect);
+        } else {
+          employeeSelect.value = '';
+          handleEmployeeChange(employeeSelect);
+        }
+      }
+
+      // 2. Cập nhật lại Bảng danh sách và Badge số lượng
       renderActiveLoginsTable();
       updateActiveCountBadge();
-
-      // 3. Khôi phục lại trạng thái chọn
-      if (keepSelectedManv) {
-        employeeSelect.value = keepSelectedManv;
-        handleEmployeeChange(employeeSelect);
-      } else {
-        employeeSelect.value = '';
-        handleEmployeeChange(employeeSelect);
-      }
     }
   } catch (err) {
     console.error('Không thể làm mới danh sách tài khoản:', err);
@@ -458,6 +467,8 @@ function handleSearchLogins(query) {
 function renderActiveLoginsTable() {
   const tableBody = document.getElementById('loginTableBody');
   if (!tableBody) return;
+
+  const isAdmin = window.IS_ADMIN === true;
 
   // Lọc chỉ lấy những nhân viên ĐÃ CÓ Login (HasLogin == 1)
   let activeLogins = allLoginsData.filter(item => item.HasLogin === 1);
@@ -496,7 +507,7 @@ function renderActiveLoginsTable() {
   if (activeLogins.length === 0) {
     tableBody.innerHTML = `
       <tr>
-        <td colspan="5" class="px-4 py-8 text-center text-slate-400">
+        <td colspan="${isAdmin ? 5 : 4}" class="px-4 py-8 text-center text-slate-400">
           <div class="flex flex-col items-center justify-center space-y-1">
             <i class="fa-solid fa-user-xmark text-2xl text-slate-300"></i>
             <span class="text-xs">Không tìm thấy tài khoản đăng nhập nào.</span>
@@ -520,21 +531,10 @@ function renderActiveLoginsTable() {
            <i class="fa-solid fa-user mr-1 text-[9px]"></i>Nhân viên
          </span>`;
 
-    return `
-      <tr class="hover:bg-blue-50/40 transition cursor-pointer" onclick="selectEmployeeFromTable(${item.MANV})">
-        <td class="px-3.5 py-2.5 font-bold text-[#0088ff]">
-          ${item.MANV}
-        </td>
-        <td class="px-3.5 py-2.5 font-medium text-slate-800">
-          ${item.HoTen}
-          ${isCurrent ? '<span class="ml-1.5 text-[10px] bg-blue-100 text-[#0088ff] font-bold px-1.5 py-0.5 rounded">(Bạn)</span>' : ''}
-        </td>
-        <td class="px-3.5 py-2.5 text-slate-700 font-semibold">
-          ${item.Username}
-        </td>
-        <td class="px-3.5 py-2.5 text-center">
-          ${roleBadge}
-        </td>
+    const rowClass = isAdmin ? 'hover:bg-blue-50/40 transition cursor-pointer' : 'hover:bg-slate-50/60 transition';
+    const rowClick = isAdmin ? `onclick="selectEmployeeFromTable(${item.MANV})"` : '';
+
+    const actionCell = isAdmin ? `
         <td class="px-3.5 py-2.5 text-center" onclick="event.stopPropagation()">
           <div class="flex items-center justify-center">
             ${!isCurrent ? `
@@ -556,6 +556,24 @@ function renderActiveLoginsTable() {
             `}
           </div>
         </td>
+    ` : '';
+
+    return `
+      <tr class="${rowClass}" ${rowClick}>
+        <td class="px-3.5 py-2.5 font-bold text-[#0088ff]">
+          ${item.MANV}
+        </td>
+        <td class="px-3.5 py-2.5 font-medium text-slate-800">
+          ${item.HoTen}
+          ${isCurrent ? '<span class="ml-1.5 text-[10px] bg-blue-100 text-[#0088ff] font-bold px-1.5 py-0.5 rounded">(Bạn)</span>' : ''}
+        </td>
+        <td class="px-3.5 py-2.5 text-slate-700 font-semibold">
+          ${item.Username}
+        </td>
+        <td class="px-3.5 py-2.5 text-center">
+          ${roleBadge}
+        </td>
+        ${actionCell}
       </tr>
     `;
   }).join('');
