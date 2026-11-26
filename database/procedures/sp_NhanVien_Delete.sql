@@ -26,12 +26,24 @@ BEGIN
         RETURN;
     END
 
-    -- 2. Chặn xóa nếu đã lập Đơn đặt hàng, Phiếu nhập hoặc Phiếu xuất
+    -- 2. Chặn xóa nếu đã lập Đơn đặt hàng, Phiếu nhập hoặc Phiếu xuất (BR11)
     IF EXISTS (SELECT 1 FROM dbo.DatHang WHERE MANV = @MANV)
        OR EXISTS (SELECT 1 FROM dbo.PhieuNhap WHERE MANV = @MANV)
        OR EXISTS (SELECT 1 FROM dbo.PhieuXuat WHERE MANV = @MANV)
     BEGIN
-        THROW 50001, N'Không thể xóa nhân viên này vì đã đứng tên lập Đơn đặt hàng, Phiếu nhập hoặc Phiếu xuất.', 1;
+        DECLARE @LyDo NVARCHAR(500) = N'';
+        IF EXISTS (SELECT 1 FROM dbo.DatHang WHERE MANV = @MANV)
+            SET @LyDo = @LyDo + N', Đơn đặt hàng';
+        IF EXISTS (SELECT 1 FROM dbo.PhieuNhap WHERE MANV = @MANV)
+            SET @LyDo = @LyDo + N', Phiếu nhập';
+        IF EXISTS (SELECT 1 FROM dbo.PhieuXuat WHERE MANV = @MANV)
+            SET @LyDo = @LyDo + N', Phiếu xuất';
+        
+        IF LEN(@LyDo) > 2
+            SET @LyDo = SUBSTRING(@LyDo, 3, LEN(@LyDo) - 2);
+
+        DECLARE @ErrMsg NVARCHAR(600) = N'Không thể xóa nhân viên này do đã lập ' + @LyDo + N'.';
+        THROW 50001, @ErrMsg, 1;
         RETURN;
     END
 

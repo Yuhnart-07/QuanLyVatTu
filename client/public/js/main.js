@@ -101,6 +101,9 @@ function showToast(type = 'success', message = '', duration = 3500) {
     document.body.appendChild(container);
   }
 
+  // Chặn hiện nhiều thông báo dồn ứ (stacking) khi bấm liên tục: Giữ duy nhất 1 thông báo tại vị trí đầu tiên
+  container.innerHTML = '';
+
   const toast = document.createElement('div');
   toast.className = `sapo-toast ${type}`;
 

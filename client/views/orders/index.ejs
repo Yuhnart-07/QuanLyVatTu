@@ -1,51 +1,438 @@
-<!-- View 1.3: Đơn Đặt Hàng (SubForm Master-Detail) -->
-<!-- Tham chiếu: De.md Mục II.1.3 & Rule 01 (JSON OPENJSON), Rule 03 (req.user.manv) -->
+<!-- ==================================================================================== -->
+<!-- client/views/orders/index.ejs -->
+<!-- Mục 1.3: Quản Lý Đơn Đặt Hàng (Giao diện 2 Phần / Split-View Master-Detail Chuẩn ERP) -->
+<!-- Cột Trái: Danh sách đơn hàng | Cột Phải: SubForm Master-Detail chỉnh sửa trực tiếp -->
+<!-- Phong cách: Sapo SaaS ERP / Modern Inventory Management System -->
+<!-- Tham chiếu: De.md Mục II.1.3, PhanTichNghiepVu.md UC03, Rule.md RULE 01, 02, 03 -->
+<!-- ==================================================================================== -->
+
+<%
+  let totalOrders = (typeof orders !== 'undefined' && orders) ? orders.length : 0;
+  let totalValue = 0;
+  if (typeof orders !== 'undefined' && orders) {
+    orders.forEach(o => {
+      totalValue += Number(o.TongTien) || 0;
+    });
+  }
+%>
 
 <div class="space-y-6">
-  <div class="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+
+  <!-- 1. BREADCRUMB & TIÊU ĐỀ TRANG -->
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
     <div>
-      <h2 class="font-bold text-gray-800 text-lg">1.3 Đơn Đặt Hàng (SubForm Master-Detail)</h2>
-      <p class="text-xs text-gray-500">Quản lý đơn hàng đặt từ các nhà cung cấp</p>
+      <h1 class="text-2xl font-bold text-slate-900 tracking-tight flex items-center space-x-2">
+        <i class="fa-solid fa-file-invoice-dollar text-[#0088ff]"></i>
+        <span>Quản Lý Đơn Đặt Hàng</span>
+      </h1>
+      <p class="text-xs text-slate-500 mt-1">
+        Lập và quản lý các đơn đặt mua hàng từ nhà cung cấp, kiểm soát danh mục mặt hàng và tổng giá trị đơn
+      </p>
     </div>
-    <button onclick="openCreateOrderModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center space-x-2">
-      <i class="fa-solid fa-plus"></i>
-      <span>Lập Đơn Đặt Hàng Mới</span>
-    </button>
+
+    <!-- Thanh nút hành động nhanh -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <!-- Nút Phục hồi (Undo) 1 bước gần nhất -->
+      <button 
+        id="btnUndoOrder" 
+        type="button" 
+        onclick="handleUndoOrderClick()" 
+        class="sapo-btn btn-sapo-undo <%= (typeof undoState !== 'undefined' && undoState && undoState.canUndo) ? '' : 'opacity-50 cursor-not-allowed' %>"
+        <%= (typeof undoState !== 'undefined' && undoState && undoState.canUndo) ? '' : 'disabled' %>
+        title="<%= (typeof undoState !== 'undefined' && undoState && undoState.lastAction?.description) ? 'Phục hồi thao tác: ' + undoState.lastAction.description : 'Chưa có thao tác nào để phục hồi' %>"
+      >
+        <i class="fa-solid fa-rotate-left mr-1"></i>
+        <span>Phục hồi</span>
+      </button>
+
+      <!-- Nút Chuyển sang Lập Đơn Đặt Hàng Mới -->
+      <button 
+        type="button" 
+        onclick="switchToCreateMode()" 
+        class="sapo-btn btn-sapo-primary"
+        title="Lập đơn đặt hàng mới tại SubForm bên phải"
+      >
+        <i class="fa-solid fa-plus mr-1"></i>
+        <span>Lập Đơn Đặt Hàng Mới</span>
+      </button>
+    </div>
   </div>
 
-  <!-- Danh sách Master đơn hàng -->
-  <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-    <div class="overflow-x-auto">
-      <table class="w-full text-left border-collapse text-sm">
-        <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
-          <tr>
-            <th class="px-4 py-3 border-b">Mã số DDH</th>
-            <th class="px-4 py-3 border-b">Ngày lập</th>
-            <th class="px-4 py-3 border-b">Nhà cung cấp</th>
-            <th class="px-4 py-3 border-b">Nhân viên lập</th>
-            <th class="px-4 py-3 border-b text-center">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-100">
-          <% if (typeof orders !== 'undefined' && orders && orders.length > 0) { %>
-            <% orders.forEach(order => { %>
-              <tr class="hover:bg-gray-50 transition cursor-pointer" onclick="viewOrderDetails('<%= order.MasoDDH %>')">
-                <td class="px-4 py-3 font-semibold font-mono text-indigo-600"><%= order.MasoDDH %></td>
-                <td class="px-4 py-3"><%= order.NGAY ? new Date(order.NGAY).toLocaleDateString('vi-VN') : '-' %></td>
-                <td class="px-4 py-3 font-medium"><%= order.NhaCC %></td>
-                <td class="px-4 py-3 text-gray-600"><%= order.HoTenNV || ('Mã NV: ' + order.MANV) %></td>
-                <td class="px-4 py-3 text-center space-x-2">
-                  <button onclick="event.stopPropagation(); viewOrderDetails('<%= order.MasoDDH %>')" class="text-blue-600 hover:text-blue-800 text-xs font-semibold">
-                    <i class="fa-solid fa-eye"></i> Xem SubForm
-                  </button>
-                </td>
-              </tr>
-            <% }) %>
-          <% } else { %>
-            <tr><td colspan="5" class="px-4 py-8 text-center text-gray-400">Chưa có đơn đặt hàng nào.</td></tr>
-          <% } %>
-        </tbody>
-      </table>
+  <!-- 2. THẺ THỐNG KÊ TỔNG QUAN (QUICK METRICS) -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <!-- Tổng số đơn đặt hàng -->
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+      <div>
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tổng Đơn Đặt Hàng</div>
+        <div class="text-2xl font-bold text-slate-900 mt-1" id="statTotalOrders">
+          <%= totalOrders %>
+        </div>
+      </div>
+      <div class="w-11 h-11 rounded-xl bg-blue-50 text-[#0088ff] flex items-center justify-center text-xl">
+        <i class="fa-solid fa-file-invoice"></i>
+      </div>
+    </div>
+
+    <!-- Tổng giá trị đặt hàng -->
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+      <div>
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tổng Giá Trị Đặt Hàng</div>
+        <div class="text-2xl font-bold text-emerald-600 mt-1" id="statTotalOrderValue">
+          <%= Number(totalValue).toLocaleString('vi-VN') %> VNĐ
+        </div>
+      </div>
+      <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+        <i class="fa-solid fa-money-bill-wave"></i>
+      </div>
     </div>
   </div>
+
+  <!-- 3. KHUNG BỐ CỤC 2 PHẦN (SPLIT-VIEW MASTER-DETAIL) -->
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+    
+    <!-- ======================================================================= -->
+    <!-- CỘT BÊN TRÁI: DANH SÁCH ĐƠN ĐẶT HÀNG (CHIẾM 5/12 CỘT) -->
+    <!-- ======================================================================= -->
+    <div class="xl:col-span-5 space-y-4">
+      <div class="sapo-card overflow-hidden bg-white rounded-xl border border-slate-200 shadow-sm">
+        
+        <!-- Header của Card Trái: Ô Tìm kiếm thời gian thực -->
+        <div class="p-3.5 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2.5 bg-white rounded-t-xl">
+          <div class="text-xs font-bold text-slate-700 flex items-center space-x-1.5 uppercase tracking-wider">
+            <i class="fa-solid fa-layer-group text-[#0088ff]"></i>
+            <span>Danh Sách Đơn Đặt Hàng</span>
+          </div>
+
+          <!-- Ô tìm kiếm trong bảng -->
+          <div class="relative w-full sm:w-64">
+            <span class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400">
+              <i class="fa-solid fa-magnifying-glass text-xs"></i>
+            </span>
+            <input 
+              type="text" 
+              id="orderSearchInput" 
+              placeholder="Tìm mã, ngày lập, NCC, nhân viên..." 
+              class="w-full pl-7 pr-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0088ff]/20 focus:border-[#0088ff] transition"
+            >
+          </div>
+        </div>
+
+        <!-- Bảng rút gọn danh sách đơn đặt hàng Master (Hiển thị gọn gàng, không tràn ngang) -->
+        <div class="overflow-x-auto">
+          <table class="order-compact-table w-full">
+            <thead>
+              <tr>
+                <th class="w-[74px] text-left pl-2.5 pr-1 py-2">Mã Đơn</th>
+                <th class="w-[74px] text-left px-1 py-2">Ngày Lập</th>
+                <th class="text-left px-1.5 py-2">Nhà Cung Cấp</th>
+                <th class="w-[94px] text-center px-1 py-2">Trạng Thái</th>
+                <th class="w-[88px] text-right pl-1 pr-2.5 py-2">Tổng Tiền</th>
+              </tr>
+            </thead>
+            <tbody id="orderTableBody" class="divide-y divide-slate-100">
+              <% if (typeof orders !== 'undefined' && orders && orders.length > 0) { %>
+                <% const initialDisplay = orders.slice(0, 10); %>
+                <% initialDisplay.forEach((order, index) => { %>
+                  <tr 
+                    id="orderRow_<%= order.MasoDDH %>"
+                    onclick="selectOrderRow('<%= order.MasoDDH %>')"
+                    class="hover:bg-blue-50/50 cursor-pointer transition select-none <%= index === 0 ? 'selected-order-row bg-blue-50/80 border-l-4 border-[#0088ff]' : '' %>" 
+                    data-masoddh="<%= order.MasoDDH %>"
+                    data-ngay="<%= order.NGAY ? new Date(order.NGAY).toISOString().split('T')[0] : '' %>"
+                    data-nhacc="<%= order.NhaCC || '' %>"
+                    data-manv="<%= order.MANV || '' %>"
+                    data-hotennv="<%= order.HoTenNV || '' %>"
+                    data-tongtien="<%= order.TongTien || 0 %>"
+                    data-da-co-phieu-nhap="<%= order.DA_CO_PHIEU_NHAP ? 1 : 0 %>"
+                  >
+                    <!-- Mã số DDH -->
+                    <td class="pl-2.5 pr-1 py-2 whitespace-nowrap">
+                      <span class="font-bold text-[#0088ff] text-xs font-mono"><%= order.MasoDDH %></span>
+                    </td>
+
+                    <!-- Ngày lập -->
+                    <td class="px-1 py-2 whitespace-nowrap text-xs text-slate-600 font-mono">
+                      <%= order.NGAY ? new Date(order.NGAY).toLocaleDateString('vi-VN') : '-' %>
+                    </td>
+
+                    <!-- Nhà cung cấp (Hiển thị đầy đủ tên, không cắt ...) -->
+                    <td class="px-1.5 py-2">
+                      <div class="font-medium text-slate-800 text-xs leading-snug break-words">
+                        <%= order.NhaCC || '-' %>
+                      </div>
+                    </td>
+
+                    <!-- Trạng thái (Nhãn nhỏ kiểu Pill Badge Phương án B - Amber / Blue) -->
+                    <td class="px-1 py-2 text-center whitespace-nowrap">
+                      <% if (order.DA_CO_PHIEU_NHAP) { %>
+                        <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                          Đã lập phiếu
+                        </span>
+                      <% } else { %>
+                        <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-[#0088ff] border border-blue-200">
+                          Chưa lập phiếu
+                        </span>
+                      <% } %>
+                    </td>
+
+                    <!-- Tổng trị giá (Căn phải) -->
+                    <td class="pl-1 pr-2.5 py-2 text-right whitespace-nowrap font-semibold text-emerald-600 text-xs font-mono">
+                      <%= Number(order.TongTien || 0).toLocaleString('vi-VN') %> đ
+                    </td>
+                  </tr>
+                <% }) %>
+              <% } else { %>
+                <tr>
+                  <td colspan="5" class="px-4 py-12 text-center text-slate-400">
+                    <div class="flex flex-col items-center justify-center">
+                      <i class="fa-solid fa-file-circle-question text-3xl mb-2 text-slate-300"></i>
+                      <span class="text-xs font-medium">Chưa có đơn đặt hàng nào trong hệ thống.</span>
+                    </div>
+                  </td>
+                </tr>
+              <% } %>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Thanh phân trang tinh gọn chuẩn ERP Master: [Tổng X đơn] | [< 1 / 1 >] -->
+        <% const _totalOrdersCount = (typeof orders !== 'undefined' && orders) ? orders.length : 0; %>
+        <div class="px-4 py-2.5 bg-white border-t border-slate-100 flex items-center justify-between text-xs rounded-b-xl select-none">
+          <!-- Bên trái: Tổng <số đơn> đơn -->
+          <div class="text-xs text-slate-500 font-medium">
+            Tổng <span id="orderTotalCount" class="font-bold text-slate-700 font-mono"><%= _totalOrdersCount %></span> đơn
+          </div>
+
+          <!-- Bên phải: Cụm nút chuyển trang nhỏ gọn: <  1 / 1  > -->
+          <div class="flex items-center space-x-1.5 text-xs text-slate-600">
+            <button 
+              type="button" 
+              id="btnPrevPage"
+              onclick="goToPrevPage()"
+              class="w-6 h-6 flex items-center justify-center rounded border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-default transition" 
+              title="Trang trước"
+              disabled
+            >
+              <i class="fa-solid fa-chevron-left text-[9px]"></i>
+            </button>
+            
+            <span class="px-1 font-medium text-slate-600 text-xs select-none">
+              <span id="currentPageNum" class="font-bold text-[#0088ff]">1</span> / <span id="totalPageNum"><%= Math.max(1, Math.ceil(_totalOrdersCount / 10)) %></span>
+            </span>
+
+            <button 
+              type="button" 
+              id="btnNextPage"
+              onclick="goToNextPage()"
+              class="w-6 h-6 flex items-center justify-center rounded border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-default transition" 
+              title="Trang kế tiếp"
+              <%= _totalOrdersCount <= 10 ? 'disabled' : '' %>
+            >
+              <i class="fa-solid fa-chevron-right text-[9px]"></i>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- CỘT BÊN PHẢI: SUBFORM MASTER-DETAIL TRỰC TIẾP (CHIẾM 7/12 CỘT) -->
+    <!-- ======================================================================= -->
+    <div class="xl:col-span-7">
+      <div class="sapo-card p-5 space-y-4 sticky top-4 bg-white rounded-xl border border-slate-200 shadow-sm">
+        
+        <!-- Header SubForm: Tiêu đề động & Badge trạng thái -->
+        <div class="flex items-center justify-between pb-3 border-b border-slate-100 flex-wrap gap-2">
+          <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-file-pen text-[#0088ff] text-base"></i>
+            <span id="rightFormTitle" class="text-sm font-bold text-slate-800 uppercase tracking-wider">
+              Lập Đơn Đặt Hàng Mới
+            </span>
+          </div>
+
+          <div>
+            <span id="rightFormModeBadge" class="text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              Đang lập mới
+            </span>
+          </div>
+        </div>
+
+        <!-- FORM MASTER-DETAIL CHÍNH -->
+        <form id="orderManageForm" novalidate onsubmit="handleOrderFormSubmit(event)" class="space-y-4">
+          
+          <!-- KHUNG TRÊN: MASTER HEADER ĐƠN ĐẶT HÀNG -->
+          <div class="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200 space-y-3">
+            <div class="flex items-center space-x-2 text-xs font-bold text-slate-700 uppercase tracking-wider pb-1 border-b border-slate-200">
+              <i class="fa-solid fa-file-invoice text-[#0088ff]"></i>
+              <span>Thông Tin Chung Đơn Đặt Hàng</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <!-- Mã số DDH -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                  Mã Số Đơn Đặt Hàng <span class="text-rose-500">*</span>
+                </label>
+                <input 
+                  type="text" 
+                  id="orderMasoDDH" 
+                  name="masoDDH" 
+                  maxlength="8" 
+                  placeholder="VD: DDH00004" 
+                  class="w-full px-3 py-1.5 text-xs font-bold text-[#0088ff] border border-slate-200 rounded-lg focus:border-[#0088ff] focus:outline-none uppercase bg-white disabled:cursor-not-allowed"
+                >
+              </div>
+
+              <!-- Ngày lập đơn -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                  Ngày Lập Đơn <span class="text-rose-500">*</span>
+                </label>
+                <input 
+                  type="date" 
+                  id="orderNgay" 
+                  name="ngay" 
+                  class="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:border-[#0088ff] focus:outline-none bg-white disabled:cursor-not-allowed"
+                >
+              </div>
+
+              <!-- Nhân viên lập đơn (Khóa cứng chống mạo danh theo RULE 03) -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                  Nhân Viên Lập Đơn
+                </label>
+                <input 
+                  type="text" 
+                  id="orderNhanVien" 
+                  disabled 
+                  tabindex="-1" 
+                  class="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-100 text-slate-600 font-medium cursor-not-allowed select-none focus:outline-none"
+                  title="Nhân viên lập đơn được định danh an toàn từ phiên đăng nhập"
+                >
+              </div>
+
+              <!-- Nhà cung cấp hàng hóa -->
+              <div class="md:col-span-3">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                  Nhà Cung Cấp Hàng Hóa <span class="text-rose-500">*</span>
+                </label>
+                <input 
+                  type="text" 
+                  id="orderNhaCC" 
+                  name="nhaCC" 
+                  maxlength="100" 
+                  placeholder="VD: Công ty TNHH Vật liệu Sài Gòn, Đại lý Thép Miền Nam..." 
+                  class="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:border-[#0088ff] focus:outline-none bg-white"
+                >
+              </div>
+            </div>
+          </div>
+
+          <!-- KHUNG DƯỚI: DETAIL SUBFORM - BẢNG ĐỘNG CÁC MẶT HÀNG ĐẶT -->
+          <div class="space-y-2">
+            <div class="flex justify-between items-center">
+              <div class="flex items-center space-x-2">
+                <span class="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  Danh Mục Vật Tư Đặt Mua
+                </span>
+                <span class="text-[11px] text-slate-400 font-normal">
+                  (Tối thiểu 1 mặt hàng, số lượng > 0)
+                </span>
+              </div>
+
+              <button 
+                type="button" 
+                id="btnAddSubFormRow"
+                onclick="addDetailSubFormRow()" 
+                class="sapo-btn btn-sapo-outline py-1 px-2.5 text-xs flex items-center space-x-1"
+                title="Thêm mặt hàng mới vào đơn"
+              >
+                <i class="fa-solid fa-plus text-[#0088ff]"></i>
+                <span>Thêm Mặt Hàng</span>
+              </button>
+            </div>
+
+            <!-- Bảng động Detail SubForm -->
+            <div class="border border-slate-200 rounded-xl bg-white shadow-sm overflow-visible">
+              <div class="overflow-visible min-h-[140px]">
+                <table class="w-full text-left text-xs border-collapse">
+                  <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 select-none">
+                    <tr>
+                      <th class="p-2.5 w-10 text-center">#</th>
+                      <th class="p-2.5 min-w-[220px]">Tên Vật Tư <span class="text-rose-500">*</span></th>
+                      <th class="p-2.5 w-16 text-center">ĐVT</th>
+                      <th class="p-2.5 w-24 text-right">Số Lượng <span class="text-rose-500">*</span></th>
+                      <th class="p-2.5 w-32 text-right">Đơn Giá Đặt (VNĐ) <span class="text-rose-500">*</span></th>
+                      <th class="p-2.5 w-32 text-right">Thành Tiền</th>
+                      <th class="p-2.5 w-12 text-center" id="thDeleteDetailCol">Xóa</th>
+                    </tr>
+                  </thead>
+                  <tbody id="orderSubFormTableBody" class="divide-y divide-slate-100 bg-white">
+                    <!-- Sẽ được render động qua JavaScript -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- THANH TỔNG KẾT THÀNH TIỀN THỜI GIAN THỰC -->
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center p-3 bg-blue-50/70 rounded-xl border border-blue-100 text-xs gap-2">
+            <div class="flex items-center space-x-4 text-slate-700">
+              <span>Tổng số mặt hàng: <strong id="subformItemCount" class="text-slate-900 font-mono font-bold">0</strong></span>
+              <span>Tổng số lượng: <strong id="subformTotalQty" class="text-slate-900 font-mono font-bold">0</strong></span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span class="text-slate-600">Tổng giá trị đơn đặt:</span>
+              <span id="subformGrandTotal" class="font-bold font-mono text-base text-[#0088ff]">0 VNĐ</span>
+            </div>
+          </div>
+
+          <!-- FOOTER NÚT BẤM THAO TÁC SUBFORM -->
+          <div id="subformActionFooter" class="flex items-center justify-between pt-3 border-t border-slate-100 flex-wrap gap-2">
+            <div>
+              <!-- Nút xóa nhanh đơn hàng đang chọn (nếu ở chế độ Chỉnh sửa) -->
+              <button 
+                type="button" 
+                id="btnDeleteCurrentOrder" 
+                onclick="handleDeleteSelectedOrder()" 
+                class="sapo-btn btn-sapo-delete py-2 px-3.5 text-xs hidden"
+                title="Xóa đơn đặt hàng này"
+              >
+                <i class="fa-regular fa-trash-can mr-1"></i>
+                <span>Xóa Đơn Hàng</span>
+              </button>
+            </div>
+
+            <div class="flex items-center space-x-2">
+              <!-- Nút Lưu / Cập nhật -->
+              <button 
+                type="submit" 
+                id="btnSubmitOrder" 
+                class="sapo-btn btn-sapo-save py-2 px-4 text-xs font-bold"
+              >
+                <i class="fa-solid fa-floppy-disk mr-1"></i>
+                <span id="btnSubmitOrderText">Lưu Đơn Đặt Hàng</span>
+              </button>
+            </div>
+          </div>
+
+        </form>
+
+      </div>
+    </div>
+
+  </div>
+
 </div>
+
+<!-- Nạp dữ liệu ban đầu phục vụ tìm kiếm và phân trang tức thì -->
+<script>
+  window.INITIAL_ORDERS = <%- JSON.stringify(orders || []) %>;
+  window.AVAILABLE_MATERIALS = <%- JSON.stringify(materials || []) %>;
+  window.CURRENT_USER = <%- JSON.stringify(typeof user !== 'undefined' ? user : (typeof currentUser !== 'undefined' ? currentUser : {})) %>;
+  window.INITIAL_UNDO_STATE = <%- JSON.stringify(typeof undoState !== 'undefined' ? undoState : null) %>;
+</script>
+
+<!-- Nạp file JavaScript xử lý riêng cho nghiệp vụ Đơn Đặt Hàng SubForm (kèm cache-buster tránh lưu cache trình duyệt) -->
+<script src="/js/orders.js?v=<%= Date.now() %>"></script>

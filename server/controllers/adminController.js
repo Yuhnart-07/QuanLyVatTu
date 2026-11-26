@@ -38,7 +38,17 @@ exports.showLogins = async (req, res, next) => {
 exports.createLogin = async (req, res, next) => {
   try {
     const { manv, username, password, role } = req.body;
-    await adminService.createLogin({ manv, username, password, role });
+    const adminManv = req.user?.manv;
+    const adminUsername = req.user?.username;
+
+    await adminService.createLogin({ 
+      manv, 
+      username, 
+      password, 
+      role,
+      adminManv,
+      adminUsername
+    });
     res.status(201).json({
       success: true,
       message: 'Tạo tài khoản đăng nhập thành công.'
@@ -60,6 +70,33 @@ exports.deleteLogin = async (req, res, next) => {
     res.json({
       success: true,
       message: 'Xóa tài khoản đăng nhập thành công.'
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * Xử lý đặt lại mật khẩu cho nhân viên (Mục 3.1)
+ * Bắt buộc ghi nhận cả Mã NV của nhân viên được đổi và Mã NV của Admin thực hiện
+ * POST /admin/reset-password
+ */
+exports.resetPassword = async (req, res, next) => {
+  try {
+    const { manv, newPassword } = req.body;
+    const adminManv = req.user.manv;
+    const adminUsername = req.user.username;
+
+    await adminService.resetPassword({
+      targetManv: manv,
+      newPassword,
+      adminManv,
+      adminUsername
+    });
+
+    res.json({
+      success: true,
+      message: `Đã đặt lại mật khẩu cho nhân viên (Mã NV: ${manv}) thành công! Mật khẩu mới có hiệu lực ngay.`
     });
   } catch (err) {
     next(err);

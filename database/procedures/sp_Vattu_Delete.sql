@@ -28,12 +28,24 @@ BEGIN
         RETURN;
     END
 
-    -- 2. Chặn xóa vật tư đã có giao dịch kho
+    -- 2. Chặn xóa vật tư đã có giao dịch kho (BR11)
     IF EXISTS (SELECT 1 FROM dbo.CTDDH WHERE MAVT = @MAVT)
        OR EXISTS (SELECT 1 FROM dbo.CTPN WHERE MAVT = @MAVT)
        OR EXISTS (SELECT 1 FROM dbo.CTPX WHERE MAVT = @MAVT)
     BEGIN
-        THROW 50001, N'Không thể xóa vật tư này vì đã phát sinh trong chi tiết đơn đặt hàng, phiếu nhập hoặc phiếu xuất.', 1;
+        DECLARE @LyDo NVARCHAR(500) = N'';
+        IF EXISTS (SELECT 1 FROM dbo.CTDDH WHERE MAVT = @MAVT)
+            SET @LyDo = @LyDo + N', đơn đặt hàng';
+        IF EXISTS (SELECT 1 FROM dbo.CTPN WHERE MAVT = @MAVT)
+            SET @LyDo = @LyDo + N', phiếu nhập';
+        IF EXISTS (SELECT 1 FROM dbo.CTPX WHERE MAVT = @MAVT)
+            SET @LyDo = @LyDo + N', phiếu xuất';
+        
+        IF LEN(@LyDo) > 2
+            SET @LyDo = SUBSTRING(@LyDo, 3, LEN(@LyDo) - 2);
+
+        DECLARE @ErrMsg NVARCHAR(600) = N'Không thể xóa vật tư này vì đã phát sinh trong chi tiết ' + @LyDo + N'.';
+        THROW 50001, @ErrMsg, 1;
         RETURN;
     END
 

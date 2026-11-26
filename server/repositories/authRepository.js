@@ -47,3 +47,18 @@ exports.changePassword = async (username, oldPassword, newPassword) => {
 
   return true;
 };
+
+/**
+ * Lấy danh sách nhật ký biến động mật khẩu (Hộp Đen Minh Bạch) của tài khoản
+ * Gọi Stored Procedure: sp_NhatKyMatKhau_GetByUsername
+ * @param {string} username - Tên đăng nhập cần tra cứu lịch sử
+ * @returns {Promise<Array>} Danh sách nhật ký biến động
+ */
+exports.getPasswordAuditLogs = async (username) => {
+  const pool = await getPool();
+  const result = await pool.request()
+    .input('Username', sql.NVarChar(50), username)
+    .execute('sp_NhatKyMatKhau_GetByUsername');
+
+  return result.recordset || [];
+};

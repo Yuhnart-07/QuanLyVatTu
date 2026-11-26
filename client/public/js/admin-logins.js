@@ -107,6 +107,7 @@ function handleEmployeeChange(selectElem) {
   const passwordInput = document.getElementById('passwordInput');
   const btnCreateLogin = document.getElementById('btnCreateLogin');
   const btnDeleteLogin = document.getElementById('btnDeleteLogin');
+  const btnResetPassword = document.getElementById('btnResetPassword');
   const formModeBadge = document.getElementById('formModeBadge');
   const roleAdmin = document.getElementById('roleAdmin');
   const roleNhanvien = document.getElementById('roleNhanvien');
@@ -135,9 +136,10 @@ function handleEmployeeChange(selectElem) {
     formModeBadge.textContent = 'Chưa chọn';
     formModeBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200';
 
-    // Vô hiệu hóa cả 2 nút Tạo và Xóa
+    // Vô hiệu hóa cả các nút Tạo, Xóa và Đặt lại MK
     setButtonState(btnCreateLogin, false);
     setButtonState(btnDeleteLogin, false);
+    setButtonState(btnResetPassword, false);
     if (btnDeleteLogin) btnDeleteLogin.title = '';
 
     // Cập nhật nhãn Custom Select về mặc định
@@ -182,8 +184,9 @@ function handleEmployeeChange(selectElem) {
       roleNhanvien.checked = true;
     }
 
-    // Vô hiệu hóa nút Tạo, kích hoạt nút Xóa (nếu không phải chính mình)
+    // Vô hiệu hóa nút Tạo, kích hoạt nút Xóa (nếu không phải chính mình) và kích hoạt nút Đặt lại MK
     setButtonState(btnCreateLogin, false);
+    setButtonState(btnResetPassword, true);
     const currentUsername = (window.CURRENT_USERNAME || '').trim().toLowerCase();
     const isCurrent = currentUsername && username && username.trim().toLowerCase() === currentUsername;
     setButtonState(btnDeleteLogin, !isCurrent);
@@ -194,6 +197,7 @@ function handleEmployeeChange(selectElem) {
   } else {
     // NHÂN VIÊN CHƯA CÓ TÀI KHOẢN:
     // Mở khóa các ô nhập liệu và nhóm quyền để người dùng tiến hành cấp tài khoản
+    setButtonState(btnResetPassword, false);
     // Ẩn badge ở góc trên bên phải vì trạng thái đã hiển thị trực tiếp trong dropdown
     formModeBadge.textContent = '';
     formModeBadge.className = 'hidden';
@@ -536,7 +540,17 @@ function renderActiveLoginsTable() {
 
     const actionCell = isAdmin ? `
         <td class="px-3.5 py-2.5 text-center" onclick="event.stopPropagation()">
-          <div class="flex items-center justify-center">
+          <div class="flex items-center justify-center space-x-1">
+            <!-- Nút Đặt lại mật khẩu (Mục 3.1) -->
+            <button 
+              type="button" 
+              onclick="triggerResetPassword(${item.MANV}, '${item.HoTen}', '${item.Username}')" 
+              title="Đặt lại mật khẩu cho ${item.HoTen}"
+              class="w-8 h-8 rounded-lg hover:bg-amber-50 text-amber-600 flex items-center justify-center transition text-sm"
+            >
+              <i class="fa-solid fa-key"></i>
+            </button>
+
             ${!isCurrent ? `
               <button 
                 type="button" 
@@ -722,3 +736,224 @@ document.addEventListener('keydown', (e) => {
     closeEmployeeDropdown();
   }
 });
+
+/**
+ * Đặt lại mật khẩu từ Form bên trái khi đã chọn một nhân viên có tài khoản
+ */
+function handleResetCurrentLogin() {
+  const employeeSelect = document.getElementById('employeeSelect');
+  if (!employeeSelect || !employeeSelect.value) return;
+
+  const selectedOption = employeeSelect.options[employeeSelect.selectedIndex];
+  const manv = parseInt(employeeSelect.value, 10);
+  const hoten = selectedOption.getAttribute('data-hoten') || '';
+  const username = selectedOption.getAttribute('data-username') || '';
+
+  triggerResetPassword(manv, hoten, username);
+}
+
+/**
+ * Bật / tắt ẩn hiện mật khẩu trong modal đặt lại mật khẩu
+ * @param {string} inputId 
+ * @param {string} iconId 
+ */
+function toggleModalPassword(inputId, iconId) {
+  const input = document.getElementById(inputId);
+  const icon = document.getElementById(iconId);
+  if (!input || !icon) return;
+
+  if (input.type === 'password') {
+    input.type = 'text';
+    icon.classList.remove('fa-eye-slash');
+    icon.classList.add('fa-eye', 'text-[#0088ff]');
+  } else {
+    input.type = 'password';
+    icon.classList.remove('fa-eye', 'text-[#0088ff]');
+    icon.classList.add('fa-eye-slash');
+  }
+}
+
+/**
+ * Mở modal đặt lại mật khẩu cho nhân viên (Áp dụng phong cách thiết kế chuẩn Sapo ERP Hình 3)
+ * @param {number} manv 
+ * @param {string} hoten 
+ * @param {string} username 
+ */
+function triggerResetPassword(manv, hoten, username) {
+  const modalContent = `
+    <div class="space-y-4 text-left">
+      
+      <!-- 1. HỌ VÀ TÊN NHÂN VIÊN (Hiển thị cố định dạng thẻ chọn như Hình 3) -->
+      <div>
+        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+          Họ và tên nhân viên <span class="text-rose-500">*</span>
+        </label>
+        <div class="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-lg text-sm font-medium text-slate-700 cursor-not-allowed select-none">
+          <span class="truncate">${hoten} <span class="text-slate-400 font-normal">(Mã NV: ${manv})</span></span>
+        </div>
+      </div>
+
+      <!-- 2. TÊN ĐĂNG NHẬP (Có icon user như Hình 3) -->
+      <div>
+        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+          Tên đăng nhập <span class="text-rose-500">*</span>
+        </label>
+        <div class="relative">
+          <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+            <i class="fa-solid fa-user text-sm"></i>
+          </span>
+          <input 
+            type="text" 
+            value="${username}" 
+            disabled 
+            class="w-full pl-10 pr-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-lg text-sm text-slate-700 font-semibold cursor-not-allowed focus:outline-none transition"
+          >
+        </div>
+      </div>
+
+      <!-- 3. MẬT KHẨU MỚI (Có icon lock và nút con mắt như Hình 3) -->
+      <div>
+        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+          Mật khẩu mới <span class="text-rose-500">*</span>
+        </label>
+        <div class="relative">
+          <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+            <i class="fa-solid fa-lock text-sm"></i>
+          </span>
+          <input 
+            type="password" 
+            id="modalResetNewPassword" 
+            placeholder="Nhập mật khẩu tối thiểu 6 ký tự..." 
+            class="w-full pl-10 pr-10 py-2.5 bg-white border border-slate-200 rounded-lg text-sm text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0088ff]/20 focus:border-[#0088ff] transition shadow-sm"
+          >
+          <button 
+            type="button" 
+            onclick="toggleModalPassword('modalResetNewPassword', 'toggleModalEye1')" 
+            title="Xem / Ẩn mật khẩu"
+            class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none transition"
+          >
+            <i id="toggleModalEye1" class="fa-solid fa-eye-slash text-sm"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4. XÁC NHẬN MẬT KHẨU MỚI (Có icon shield và nút con mắt như Hình 3) -->
+      <div>
+        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+          Xác nhận mật khẩu mới <span class="text-rose-500">*</span>
+        </label>
+        <div class="relative">
+          <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+            <i class="fa-solid fa-shield-halved text-sm"></i>
+          </span>
+          <input 
+            type="password" 
+            id="modalResetConfirmPassword" 
+            placeholder="Nhập lại mật khẩu..." 
+            class="w-full pl-10 pr-10 py-2.5 bg-white border border-slate-200 rounded-lg text-sm text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0088ff]/20 focus:border-[#0088ff] transition shadow-sm"
+          >
+          <button 
+            type="button" 
+            onclick="toggleModalPassword('modalResetConfirmPassword', 'toggleModalEye2')" 
+            title="Xem / Ẩn mật khẩu"
+            class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none transition"
+          >
+            <i id="toggleModalEye2" class="fa-solid fa-eye-slash text-sm"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 5. THANH NÚT LỆNH HÀNH ĐỘNG (Đồng bộ kiểu thanh nút của Hình 3) -->
+      <div class="pt-4 border-t border-slate-100 flex items-center space-x-2">
+        <button 
+          type="button" 
+          id="btnSubmitResetPass" 
+          onclick="submitResetPassword(${manv})" 
+          class="btn-sapo-primary flex-1 flex items-center justify-center space-x-1.5 py-2.5 text-xs font-bold shadow-sm"
+        >
+          <i class="fa-solid fa-key"></i>
+          <span>Đặt lại MK</span>
+        </button>
+        <button 
+          type="button" 
+          onclick="closeModal()" 
+          class="btn-sapo-cancel flex items-center justify-center px-4 py-2.5 text-xs font-medium text-slate-600 hover:text-slate-800"
+        >
+          <span>Thoát</span>
+        </button>
+      </div>
+
+    </div>
+  `;
+
+  openModal(`Đặt Lại Mật Khẩu Cho Nhân Viên (Mã NV: ${manv})`, modalContent, 'max-w-md');
+}
+
+/**
+ * Gửi yêu cầu đặt lại mật khẩu lên Server qua API POST /admin/reset-password
+ * @param {number} manv 
+ */
+async function submitResetPassword(manv) {
+  const newPasswordInput = document.getElementById('modalResetNewPassword');
+  const confirmPasswordInput = document.getElementById('modalResetConfirmPassword');
+  const submitBtn = document.getElementById('btnSubmitResetPass');
+
+  if (!newPasswordInput || !confirmPasswordInput) return;
+
+  const newPassword = newPasswordInput.value.trim();
+  const confirmPassword = confirmPasswordInput.value.trim();
+
+  if (!newPassword) {
+    showToast('error', 'Vui lòng nhập mật khẩu mới.');
+    newPasswordInput.focus();
+    return;
+  }
+
+  if (newPassword.length < 6) {
+    showToast('error', 'Mật khẩu mới phải có tối thiểu 6 ký tự.');
+    newPasswordInput.focus();
+    return;
+  }
+
+  if (newPassword !== confirmPassword) {
+    showToast('error', 'Mật khẩu xác nhận không khớp.');
+    confirmPasswordInput.focus();
+    return;
+  }
+
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang xử lý...';
+
+  try {
+    const res = await fetch('/admin/reset-password', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({
+        manv,
+        newPassword,
+        confirmPassword
+      })
+    });
+
+    const data = await res.json();
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.message || 'Không thể đặt lại mật khẩu.');
+    }
+
+    closeModal();
+    showToast('success', data.message || 'Đặt lại mật khẩu thành công!');
+    await reloadLoginsData(manv);
+
+  } catch (err) {
+    showToast('error', err.message || 'Đã có lỗi xảy ra.');
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<i class="fa-solid fa-key mr-1"></i> Xác nhận đặt lại MK';
+    }
+  }
+}

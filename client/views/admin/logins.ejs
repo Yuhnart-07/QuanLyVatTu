@@ -226,10 +226,23 @@
               id="btnDeleteLogin" 
               disabled 
               onclick="handleDeleteCurrentLogin()" 
-              class="btn-sapo-delete flex items-center justify-center space-x-1.5 px-4 py-2.5 text-xs font-bold opacity-50 cursor-not-allowed"
+              class="btn-sapo-delete flex items-center justify-center space-x-1.5 px-3 py-2.5 text-xs font-bold opacity-50 cursor-not-allowed"
             >
               <i class="fa-solid fa-user-minus"></i>
               <span>Xóa username</span>
+            </button>
+
+            <!-- Nút Đặt lại mật khẩu (Mục 3.1) -->
+            <button 
+              type="button" 
+              id="btnResetPassword" 
+              disabled 
+              onclick="handleResetCurrentLogin()" 
+              class="btn-sapo-outline flex items-center justify-center space-x-1.5 px-3 py-2.5 text-xs font-bold opacity-50 cursor-not-allowed border-amber-300 text-amber-700 hover:bg-amber-50"
+              title="Đặt lại mật khẩu cho nhân viên này"
+            >
+              <i class="fa-solid fa-key"></i>
+              <span>Đặt lại MK</span>
             </button>
 
             <!-- Nút Thoát -->

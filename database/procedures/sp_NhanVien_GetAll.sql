@@ -1,7 +1,7 @@
 -- ====================================================================================
 -- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
 -- File: sp_NhanVien_GetAll.sql
--- Mô tả: Lấy danh sách toàn bộ nhân viên trong hệ thống (kèm cờ hiệu BR11)
+-- Mô tả: Lấy danh sách toàn bộ nhân viên trong hệ thống 
 -- Tham chiếu: De.md Mục II.1.1, Rule.md mục 9, BR11
 -- ====================================================================================
 
@@ -32,7 +32,26 @@ BEGIN
               OR EXISTS (SELECT 1 FROM dbo.PhieuXuat px WHERE px.MANV = nv.MANV)
             THEN 1 
             ELSE 0 
-        END AS DA_LAP_PHIEU
+        END AS DA_LAP_PHIEU,
+        -- Cờ hiệu chi tiết từng loại chứng từ
+        CASE WHEN EXISTS (SELECT 1 FROM dbo.DatHang dh WHERE dh.MANV = nv.MANV) THEN 1 ELSE 0 END AS CO_DATHANG,
+        CASE WHEN EXISTS (SELECT 1 FROM dbo.PhieuNhap pn WHERE pn.MANV = nv.MANV) THEN 1 ELSE 0 END AS CO_PHIEUNHAP,
+        CASE WHEN EXISTS (SELECT 1 FROM dbo.PhieuXuat px WHERE px.MANV = nv.MANV) THEN 1 ELSE 0 END AS CO_PHIEUXUAT,
+        -- Lý do khóa xóa chi tiết hiển thị tooltip (BR11)
+        CASE 
+            WHEN NOT EXISTS (SELECT 1 FROM dbo.DatHang WHERE MANV = nv.MANV)
+             AND NOT EXISTS (SELECT 1 FROM dbo.PhieuNhap WHERE MANV = nv.MANV)
+             AND NOT EXISTS (SELECT 1 FROM dbo.PhieuXuat WHERE MANV = nv.MANV)
+            THEN NULL
+            ELSE 
+                N'Không thể xóa do đã lập ' + 
+                STUFF(
+                    (CASE WHEN EXISTS (SELECT 1 FROM dbo.DatHang WHERE MANV = nv.MANV) THEN N', đơn đặt hàng' ELSE N'' END) +
+                    (CASE WHEN EXISTS (SELECT 1 FROM dbo.PhieuNhap WHERE MANV = nv.MANV) THEN N', phiếu nhập' ELSE N'' END) +
+                    (CASE WHEN EXISTS (SELECT 1 FROM dbo.PhieuXuat WHERE MANV = nv.MANV) THEN N', phiếu xuất' ELSE N'' END),
+                    1, 2, N''
+                )
+        END AS LY_DO_KHOA_XOA
     FROM dbo.Nhanvien nv 
     ORDER BY nv.MANV ASC;
 END;

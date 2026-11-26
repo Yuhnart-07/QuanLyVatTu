@@ -46,6 +46,16 @@ exports.deleteLogin = async (username, currentLoggedInUser) => {
 };
 
 /**
+ * Quản trị viên (Admin) đặt lại mật khẩu cho nhân viên
+ * Bắt buộc ghi nhận cả Mã NV của nhân viên được đổi và Mã NV của Admin thực hiện
+ * @param {Object} param0 { targetManv, newPassword, adminManv, adminUsername }
+ * @returns {Promise<boolean>}
+ */
+exports.resetPassword = async ({ targetManv, newPassword, adminManv, adminUsername }) => {
+  return await adminRepository.resetPassword({ targetManv, newPassword, adminManv, adminUsername });
+};
+
+/**
  * Lấy lịch sử các bản sao lưu cơ sở dữ liệu
  * @returns {Promise<Array>}
  */

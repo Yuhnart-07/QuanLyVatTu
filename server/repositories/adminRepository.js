@@ -26,13 +26,15 @@ exports.getAllLogins = async () => {
  * @param {Object} param0 { manv, username, password, role }
  * @returns {Promise<boolean>}
  */
-exports.createLogin = async ({ manv, username, password, role }) => {
+exports.createLogin = async ({ manv, username, password, role, adminManv, adminUsername }) => {
   const pool = await getPool();
   await pool.request()
     .input('MANV', sql.Int, manv)
     .input('LoginName', sql.NVarChar(50), username)
     .input('Password', sql.NVarChar(100), password)
     .input('Role', sql.NVarChar(20), role)
+    .input('AdminMANV', sql.Int, adminManv || null)
+    .input('AdminUsername', sql.NVarChar(50), adminUsername || null)
     .execute('sp_TaoLogin');
   return true;
 };
@@ -48,6 +50,24 @@ exports.deleteLogin = async (username) => {
   await pool.request()
     .input('LoginName', sql.NVarChar(50), username)
     .execute('sp_XoaLogin');
+  return true;
+};
+
+/**
+ * Quản trị viên (Admin) đặt lại mật khẩu cho nhân viên
+ * Bắt buộc ghi nhận cả Mã NV của nhân viên được đổi và Mã NV của Admin thực hiện
+ * Gọi Stored Procedure: sp_Admin_ResetPassword
+ * @param {Object} param0 { targetManv, newPassword, adminManv, adminUsername }
+ * @returns {Promise<boolean>}
+ */
+exports.resetPassword = async ({ targetManv, newPassword, adminManv, adminUsername }) => {
+  const pool = await getPool();
+  await pool.request()
+    .input('TargetMANV', sql.Int, targetManv)
+    .input('NewPassword', sql.NVarChar(100), newPassword)
+    .input('AdminMANV', sql.Int, adminManv)
+    .input('AdminUsername', sql.NVarChar(50), adminUsername)
+    .execute('sp_Admin_ResetPassword');
   return true;
 };
 

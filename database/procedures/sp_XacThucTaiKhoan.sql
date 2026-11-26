@@ -60,7 +60,7 @@ BEGIN
     -- -------------------------------------------------------
     DECLARE @MANV INT = NULL;
 
-    -- Tên Database User bắt buộc là số nguyên thuần túy (chính là MANV theo chuẩn của Thầy)
+   
     SET @MANV = TRY_CAST(@DbUserName AS INT);
 
     IF @MANV IS NULL
@@ -93,12 +93,28 @@ BEGIN
 
     -- -------------------------------------------------------
     -- 6. Trả về thông tin người dùng cho Node.js lưu vào session
+    --    Kiểm tra cờ MustChangePassword từ Hộp Đen (NhatKyMatKhau)
+    --    CHỈ KHI thao tác mới nhất là ADMIN_RESET thì mới bắt buộc đổi mật khẩu!
     -- -------------------------------------------------------
+    DECLARE @MustChangePassword BIT = 0;
+    IF OBJECT_ID('dbo.NhatKyMatKhau', 'U') IS NOT NULL
+    BEGIN
+        DECLARE @LatestAction NVARCHAR(50) = NULL;
+        SELECT TOP 1 @LatestAction = LoaiThaoTac
+        FROM dbo.NhatKyMatKhau
+        WHERE Username = @Username
+        ORDER BY ID DESC;
+
+        IF @LatestAction = N'ADMIN_RESET'
+            SET @MustChangePassword = 1;
+    END
+
     SELECT 
         nv.MANV        AS manv,
         RTRIM(nv.HO) + N' ' + RTRIM(nv.TEN) AS hoTen,
         @Username      AS username,
-        @Role          AS role
+        @Role          AS role,
+        @MustChangePassword AS mustChangePassword
     FROM dbo.Nhanvien nv
     WHERE nv.MANV = @MANV;
 END;

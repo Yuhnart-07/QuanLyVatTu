@@ -78,6 +78,18 @@ const testCases = [
     source: ['1', 'Nguyễn', 'Văn An'],
     query: '   ',
     expected: true
+  },
+  {
+    name: 'Tìm theo ngày lập định dạng dd/mm/yyyy ("13/11/2026")',
+    source: ['DDH00005', 'Công ty Cổ phần Thép Hòa Phát', 'Nguyễn Văn An', '1', '13/11/2026', '2026-11-13'],
+    query: '13/11/2026',
+    expected: true
+  },
+  {
+    name: 'Tìm theo ngày lập rút gọn dd/mm kết hợp từ khóa khác ("13/11 hoa phat")',
+    source: ['DDH00005', 'Công ty Cổ phần Thép Hòa Phát', 'Nguyễn Văn An', '1', '13/11/2026', '2026-11-13'],
+    query: '13/11 hoa phat',
+    expected: true
   }
 ];
 

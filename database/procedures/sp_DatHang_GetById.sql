@@ -3,8 +3,8 @@
 -- File: sp_DatHang_GetById.sql
 -- Mô tả: Lấy thông tin chi tiết một Đơn đặt hàng (Master-Detail)
 --        Trả về 2 Recordsets:
---          Recordset 1: Thông tin Master đơn hàng
---          Recordset 2: Danh sách chi tiết vật tư kèm đơn giá, số lượng, thành tiền
+--          Recordset 1: Thông tin Master đơn hàng kèm cờ khóa xóa
+--          Recordset 2: Danh sách chi tiết các mặt hàng đặt mua (thuần túy CTDDH)
 -- Tham chiếu: Module 1.3 & Rule 01
 -- ====================================================================================
 
@@ -26,27 +26,38 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
+    SET @MasoDDH = UPPER(RTRIM(LTRIM(@MasoDDH)));
+
     -- Recordset 1: Master chứng từ đơn đặt hàng
+    WITH DatAgg AS (
+        SELECT 
+            ct.MasoDDH,
+            ISNULL(SUM(ct.SOLUONG), 0) AS TongSoLuongDat,
+            ISNULL(SUM(ct.SOLUONG * ct.DONGIA), 0) AS TongTien,
+            COUNT(1) AS SoMatHang
+        FROM dbo.CTDDH ct
+        WHERE ct.MasoDDH = @MasoDDH
+        GROUP BY ct.MasoDDH
+    )
     SELECT 
         d.MasoDDH,
         d.NGAY,
         d.NhaCC,
         d.MANV,
         RTRIM(LTRIM(CONCAT(nv.HO, ' ', nv.TEN))) AS HoTenNV,
-        ISNULL(SUM(ct.SOLUONG * ct.DONGIA), 0) AS TongTien
+        ISNULL(da.TongTien, 0) AS TongTien,
+        ISNULL(da.SoMatHang, 0) AS SoMatHang,
+        ISNULL(da.TongSoLuongDat, 0) AS TongSoLuongDat,
+        CASE 
+            WHEN EXISTS (SELECT 1 FROM dbo.PhieuNhap pn WHERE pn.MasoDDH = d.MasoDDH) THEN 1 
+            ELSE 0 
+        END AS DA_CO_PHIEU_NHAP
     FROM dbo.DatHang d
     LEFT JOIN dbo.Nhanvien nv ON d.MANV = nv.MANV
-    LEFT JOIN dbo.CTDDH ct ON d.MasoDDH = ct.MasoDDH
-    WHERE d.MasoDDH = @MasoDDH
-    GROUP BY 
-        d.MasoDDH,
-        d.NGAY,
-        d.NhaCC,
-        d.MANV,
-        nv.HO,
-        nv.TEN;
+    LEFT JOIN DatAgg da ON d.MasoDDH = da.MasoDDH
+    WHERE d.MasoDDH = @MasoDDH;
 
-    -- Recordset 2: Details danh sách vật tư đặt
+    -- Recordset 2: Details danh sách vật tư đặt mua (thuần túy CTDDH)
     SELECT 
         ct.MasoDDH,
         ct.MAVT,
@@ -62,5 +73,5 @@ BEGIN
 END;
 GO
 
-PRINT N'  [OK] Tạo Stored Procedure: sp_DatHang_GetById';
+PRINT N'  [OK] Cập nhật Stored Procedure: sp_DatHang_GetById';
 GO

@@ -20,10 +20,12 @@ IF OBJECT_ID('dbo.sp_TaoLogin', 'P') IS NOT NULL
 GO
 
 CREATE PROCEDURE dbo.sp_TaoLogin
-    @MANV       INT,
-    @LoginName  NVARCHAR(50),
-    @Password   NVARCHAR(100),
-    @Role       NVARCHAR(20)
+    @MANV           INT,
+    @LoginName      NVARCHAR(50),
+    @Password       NVARCHAR(100),
+    @Role           NVARCHAR(20),
+    @AdminMANV      INT = NULL,
+    @AdminUsername  NVARCHAR(50) = NULL
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -110,6 +112,51 @@ BEGIN
         BEGIN
             SET @SqlCmd = N'ALTER SERVER ROLE [securityadmin] ADD MEMBER ' + QUOTENAME(@LoginName) + N';';
             EXEC sp_executesql @SqlCmd;
+        END
+
+        -- ----------------------------------------------------------------------------
+        -- BƯỚC 6: Tự động ghi vết vào bảng Hộp Đen Minh Bạch (NhatKyMatKhau)
+        -- ----------------------------------------------------------------------------
+        IF OBJECT_ID('dbo.NhatKyMatKhau', 'U') IS NOT NULL
+        BEGIN
+            -- Xác định thông tin Admin thực hiện thao tác
+            -- Ưu tiên lấy từ phiên web (@AdminMANV, @AdminUsername)
+            DECLARE @EffectiveAdminMANV INT = @AdminMANV;
+            DECLARE @EffectiveAdminUsername NVARCHAR(50) = @AdminUsername;
+
+            IF @EffectiveAdminMANV IS NULL
+            BEGIN
+                SELECT @EffectiveAdminMANV = TRY_CAST(dp.name AS INT)
+                FROM sys.database_principals dp
+                INNER JOIN sys.server_principals sp ON dp.sid = sp.sid
+                WHERE sp.name = SUSER_SNAME();
+            END
+
+            IF @EffectiveAdminUsername IS NULL
+            BEGIN
+                SET @EffectiveAdminUsername = SUSER_SNAME();
+            END
+
+            INSERT INTO dbo.NhatKyMatKhau (
+                MANV,
+                Username,
+                LoaiThaoTac,
+                NguoiThucHien_MANV,
+                NguoiThucHien_Username,
+                VaiTroNguoiThucHien,
+                NgayThucHien,
+                GhiChu
+            )
+            VALUES (
+                @MANV,
+                @LoginName,
+                N'TAO_LOGIN',
+                @EffectiveAdminMANV,
+                @EffectiveAdminUsername,
+                @Role,
+                GETDATE(),
+                N'Khởi tạo tài khoản đăng nhập lần đầu'
+            );
         END
 
     END TRY

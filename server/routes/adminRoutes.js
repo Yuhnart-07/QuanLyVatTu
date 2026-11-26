@@ -11,7 +11,7 @@ const express = require('express');
 const router = express.Router();
 const adminController = require('../controllers/adminController');
 const { requireAdmin } = require('../middlewares/roleMiddleware');
-const { validateCreateLogin, validateDeleteLogin } = require('../validators/adminValidator');
+const { validateCreateLogin, validateDeleteLogin, validateResetPassword } = require('../validators/adminValidator');
 
 // ------------------------------------------------------------------------------------
 // PHÂN HỆ QUẢN LÝ / TRA CỨU TÀI KHOẢN ĐĂNG NHẬP (MỤC 3.1)
@@ -22,6 +22,9 @@ router.get('/logins', adminController.showLogins);
 
 // Tạo mới tài khoản Login SQL Server (Chỉ Admin mới có quyền)
 router.post('/logins', requireAdmin, validateCreateLogin, adminController.createLogin);
+
+// Đặt lại mật khẩu cho nhân viên (Chỉ Admin mới có quyền - Mục 3.1)
+router.post('/reset-password', requireAdmin, validateResetPassword, adminController.resetPassword);
 
 // Xóa tài khoản Login SQL Server (Chỉ Admin mới có quyền)
 router.delete('/logins/:username', requireAdmin, validateDeleteLogin, adminController.deleteLogin);

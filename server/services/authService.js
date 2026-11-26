@@ -30,6 +30,7 @@ exports.authenticate = async (username, password) => {
 /**
  * Đổi mật khẩu: gọi Repository → SP sp_DoiMatKhau
  * SP tự kiểm tra mật khẩu cũ bằng PWDCOMPARE và ALTER LOGIN
+ * Tự động ghi nhận log TU_DOI_MAT_KHAU vào bảng Hộp Đen Minh Bạch
  * @param {string} username
  * @param {string} oldPassword
  * @param {string} newPassword
@@ -37,4 +38,13 @@ exports.authenticate = async (username, password) => {
  */
 exports.changePassword = async (username, oldPassword, newPassword) => {
   return await authRepository.changePassword(username, oldPassword, newPassword);
+};
+
+/**
+ * Lấy danh sách lịch sử biến động mật khẩu (Hộp Đen Minh Bạch) của tài khoản
+ * @param {string} username
+ * @returns {Promise<Array>}
+ */
+exports.getPasswordAuditLogs = async (username) => {
+  return await authRepository.getPasswordAuditLogs(username);
 };

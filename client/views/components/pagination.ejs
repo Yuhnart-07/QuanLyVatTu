@@ -1,9 +1,11 @@
 <% 
-  const _paginationItems = (typeof materials !== 'undefined' && materials) 
-    ? materials 
-    : ((typeof employees !== 'undefined' && employees) 
-        ? employees 
-        : ((typeof receipts !== 'undefined' && receipts) ? receipts : []));
+  const _paginationItems = (typeof orders !== 'undefined' && orders)
+    ? orders
+    : ((typeof materials !== 'undefined' && materials) 
+        ? materials 
+        : ((typeof employees !== 'undefined' && employees) 
+            ? employees 
+            : ((typeof receipts !== 'undefined' && receipts) ? receipts : [])));
   const _totalInitialRecords = _paginationItems.length;
 %>
 <!-- ====================================================================================

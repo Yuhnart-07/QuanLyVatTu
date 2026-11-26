@@ -146,6 +146,14 @@ async function runUpdate() {
     console.log(`   Ket noi CSDL [${DB_NAME}] thanh cong.`);
 
     // -----------------------------------------------------------------
+    // BƯỚC 1.1: Đảm bảo bảng Hộp Đen Minh Bạch (NhatKyMatKhau) tồn tại
+    // -----------------------------------------------------------------
+    const nhatKyTablePath = path.join(__dirname, '../../database/tables/09_create_NhatKyMatKhau.sql');
+    if (fs.existsSync(nhatKyTablePath)) {
+      await executeSqlFile(pool, nhatKyTablePath);
+    }
+
+    // -----------------------------------------------------------------
     // BƯỚC 2: Đồng bộ FUNCTIONS (database/functions/)
     // -----------------------------------------------------------------
     console.log('\n[2/5] Dong bo Functions (Ham nguoi dung)...');

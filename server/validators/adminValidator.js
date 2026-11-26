@@ -112,7 +112,52 @@ function validateDeleteLogin(req, res, next) {
   next();
 }
 
+/**
+ * Validate dữ liệu yêu cầu đặt lại mật khẩu cho nhân viên (Mục 3.1)
+ * Kiểm tra các trường: manv, newPassword, confirmPassword
+ */
+function validateResetPassword(req, res, next) {
+  const { manv, newPassword, confirmPassword } = req.body;
+
+  const parsedManv = parseInt(manv, 10);
+  if (!manv || isNaN(parsedManv) || parsedManv <= 0) {
+    return res.status(400).json({
+      success: false,
+      errorCode: 'INVALID_MANV',
+      message: 'Mã nhân viên cần đặt lại mật khẩu không hợp lệ.'
+    });
+  }
+
+  if (!newPassword || typeof newPassword !== 'string' || !newPassword.trim()) {
+    return res.status(400).json({
+      success: false,
+      errorCode: 'INVALID_NEW_PASSWORD',
+      message: 'Mật khẩu mới không được để trống.'
+    });
+  }
+
+  if (newPassword.length < 6) {
+    return res.status(400).json({
+      success: false,
+      errorCode: 'INVALID_NEW_PASSWORD',
+      message: 'Mật khẩu mới phải có tối thiểu 6 ký tự.'
+    });
+  }
+
+  if (newPassword !== confirmPassword) {
+    return res.status(400).json({
+      success: false,
+      errorCode: 'PASSWORD_MISMATCH',
+      message: 'Mật khẩu xác nhận không khớp với mật khẩu mới.'
+    });
+  }
+
+  req.body.manv = parsedManv;
+  next();
+}
+
 module.exports = {
   validateCreateLogin,
-  validateDeleteLogin
+  validateDeleteLogin,
+  validateResetPassword
 };

@@ -29,7 +29,26 @@ BEGIN
               OR EXISTS (SELECT 1 FROM dbo.CTPX ct WHERE ct.MAVT = vt.MAVT)
             THEN 1 
             ELSE 0 
-        END AS DA_PHAT_SINH_GIAO_DICH
+        END AS DA_PHAT_SINH_GIAO_DICH,
+        -- Cờ hiệu chi tiết từng loại chứng từ phát sinh
+        CASE WHEN EXISTS (SELECT 1 FROM dbo.CTDDH ct WHERE ct.MAVT = vt.MAVT) THEN 1 ELSE 0 END AS CO_CTDDH,
+        CASE WHEN EXISTS (SELECT 1 FROM dbo.CTPN ct WHERE ct.MAVT = vt.MAVT) THEN 1 ELSE 0 END AS CO_CTPN,
+        CASE WHEN EXISTS (SELECT 1 FROM dbo.CTPX ct WHERE ct.MAVT = vt.MAVT) THEN 1 ELSE 0 END AS CO_CTPX,
+        -- Lý do khóa xóa chi tiết hiển thị tooltip (BR11)
+        CASE 
+            WHEN NOT EXISTS (SELECT 1 FROM dbo.CTDDH WHERE MAVT = vt.MAVT)
+             AND NOT EXISTS (SELECT 1 FROM dbo.CTPN WHERE MAVT = vt.MAVT)
+             AND NOT EXISTS (SELECT 1 FROM dbo.CTPX WHERE MAVT = vt.MAVT)
+            THEN NULL
+            ELSE 
+                N'Không thể xóa do đã phát sinh trong ' + 
+                STUFF(
+                    (CASE WHEN EXISTS (SELECT 1 FROM dbo.CTDDH WHERE MAVT = vt.MAVT) THEN N', đơn đặt hàng' ELSE N'' END) +
+                    (CASE WHEN EXISTS (SELECT 1 FROM dbo.CTPN WHERE MAVT = vt.MAVT) THEN N', phiếu nhập' ELSE N'' END) +
+                    (CASE WHEN EXISTS (SELECT 1 FROM dbo.CTPX WHERE MAVT = vt.MAVT) THEN N', phiếu xuất' ELSE N'' END),
+                    1, 2, N''
+                )
+        END AS LY_DO_KHOA_XOA
     FROM dbo.Vattu vt
     ORDER BY vt.MAVT ASC;
 END;

@@ -50,17 +50,53 @@ function initMaterialDataFromDOM() {
     const rows = document.querySelectorAll('#materialTableBody tr[data-mavt]');
     currentMaterials = [];
     rows.forEach(row => {
+      const daGiaoDich = parseInt(row.getAttribute('data-da-phat-sinh-giao-dich'), 10) === 1;
+      const coCtddh = parseInt(row.getAttribute('data-co-ctddh'), 10) === 1;
+      const coCtpn = parseInt(row.getAttribute('data-co-ctpn'), 10) === 1;
+      const coCtpx = parseInt(row.getAttribute('data-co-ctpx'), 10) === 1;
+      const lyDo = row.getAttribute('data-ly-do-khoa-xoa') || '';
       currentMaterials.push({
         MAVT: (row.getAttribute('data-mavt') || '').trim(),
         TENVT: (row.getAttribute('data-tenvt') || '').trim(),
         DVT: (row.getAttribute('data-dvt') || '').trim(),
         Soluongton: parseInt(row.getAttribute('data-soluongton'), 10) || 0,
-        DA_PHAT_SINH_GIAO_DICH: parseInt(row.getAttribute('data-da-phat-sinh-giao-dich'), 10) === 1
+        DA_PHAT_SINH_GIAO_DICH: daGiaoDich,
+        CO_CTDDH: coCtddh,
+        CO_CTPN: coCtpn,
+        CO_CTPX: coCtpx,
+        LY_DO_KHOA_XOA: lyDo
       });
     });
   }
 
   filteredMaterials = [...currentMaterials];
+}
+
+/**
+ * Trả về thông báo lý do chi tiết khi vật tư bị khóa xóa theo BR11
+ */
+function getMaterialLockReason(vt) {
+  if (vt.LY_DO_KHOA_XOA) {
+    return vt.LY_DO_KHOA_XOA;
+  }
+  const reasons = [];
+  if (vt.CO_CTDDH) reasons.push('đơn đặt hàng');
+  if (vt.CO_CTPN) reasons.push('phiếu nhập');
+  if (vt.CO_CTPX) reasons.push('phiếu xuất');
+  if (reasons.length > 0) {
+    return `Không thể xóa do đã phát sinh trong ${reasons.join(', ')}`;
+  }
+  return 'Không thể xóa vật tư đã có giao dịch kho';
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 /**
@@ -122,14 +158,19 @@ function renderPaginatedTable() {
     const slTon = Number(vt.Soluongton || 0);
     const stockClass = slTon > 0 ? 'text-emerald-600' : 'text-rose-500';
     const escapedTen = (vt.TENVT || '').replace(/'/g, "\\'");
+    const lockTitle = getMaterialLockReason(vt);
 
     html += `
       <tr class="hover:bg-slate-50/80 transition" 
           data-mavt="${vt.MAVT}" 
-          data-tenvt="${vt.TENVT}" 
-          data-dvt="${vt.DVT || ''}" 
+          data-tenvt="${escapeHtml(vt.TENVT)}" 
+          data-dvt="${escapeHtml(vt.DVT || '')}" 
           data-soluongton="${slTon}" 
-          data-da-phat-sinh-giao-dich="${isLocked ? 1 : 0}">
+          data-da-phat-sinh-giao-dich="${isLocked ? 1 : 0}"
+          data-ly-do-khoa-xoa="${escapeHtml(lockTitle)}"
+          data-co-ctddh="${vt.CO_CTDDH ? 1 : 0}"
+          data-co-ctpn="${vt.CO_CTPN ? 1 : 0}"
+          data-co-ctpx="${vt.CO_CTPX ? 1 : 0}">
         
         <!-- Mã VT -->
         <td class="sapo-cell-code font-bold text-[#0088ff]">
@@ -138,13 +179,13 @@ function renderPaginatedTable() {
 
         <!-- Tên vật tư -->
         <td>
-          <div class="font-semibold text-slate-900">${vt.TENVT}</div>
+          <div class="font-semibold text-slate-900">${escapeHtml(vt.TENVT)}</div>
         </td>
 
         <!-- Đơn vị tính -->
         <td class="text-slate-600 font-medium text-xs">
           <span class="inline-block px-2.5 py-1 rounded bg-slate-100 text-slate-700">
-            ${vt.DVT || '-'}
+            ${escapeHtml(vt.DVT || '-')}
           </span>
         </td>
 
@@ -167,7 +208,7 @@ function renderPaginatedTable() {
             ${isLocked ? `
               <span 
                 class="sapo-btn-icon locked cursor-not-allowed inline-flex items-center justify-center text-slate-400 select-none" 
-                title="Không thể xóa vật tư đã có giao dịch kho"
+                title="${escapeHtml(lockTitle)}"
               >
                 <i class="fa-solid fa-lock text-xs"></i>
               </span>

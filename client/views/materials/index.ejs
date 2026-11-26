@@ -140,12 +140,28 @@
           <% if (typeof materials !== 'undefined' && materials && materials.length > 0) { %>
             <% const initialDisplay = materials.slice(0, 10); %>
             <% initialDisplay.forEach(vt => { %>
+              <% 
+                let lockTitle = vt.LY_DO_KHOA_XOA;
+                if (!lockTitle && vt.DA_PHAT_SINH_GIAO_DICH) {
+                  const reasons = [];
+                  if (vt.CO_CTDDH) reasons.push('đơn đặt hàng');
+                  if (vt.CO_CTPN) reasons.push('phiếu nhập');
+                  if (vt.CO_CTPX) reasons.push('phiếu xuất');
+                  lockTitle = reasons.length > 0 
+                    ? `Không thể xóa do đã phát sinh trong ${reasons.join(', ')}`
+                    : 'Không thể xóa vật tư đã có giao dịch kho';
+                }
+              %>
               <tr class="hover:bg-slate-50/80 transition" 
                   data-mavt="<%= vt.MAVT %>" 
                   data-tenvt="<%= vt.TENVT %>" 
                   data-dvt="<%= vt.DVT || '' %>" 
                   data-soluongton="<%= vt.Soluongton || 0 %>" 
-                  data-da-phat-sinh-giao-dich="<%= vt.DA_PHAT_SINH_GIAO_DICH ? 1 : 0 %>">
+                  data-da-phat-sinh-giao-dich="<%= vt.DA_PHAT_SINH_GIAO_DICH ? 1 : 0 %>"
+                  data-ly-do-khoa-xoa="<%= lockTitle || '' %>"
+                  data-co-ctddh="<%= vt.CO_CTDDH ? 1 : 0 %>"
+                  data-co-ctpn="<%= vt.CO_CTPN ? 1 : 0 %>"
+                  data-co-ctpx="<%= vt.CO_CTPX ? 1 : 0 %>">
                 
                 <!-- Mã VT -->
                 <td class="sapo-cell-code font-bold text-[#0088ff]">
@@ -183,7 +199,7 @@
                     <% if (vt.DA_PHAT_SINH_GIAO_DICH) { %>
                       <span 
                         class="sapo-btn-icon locked cursor-not-allowed inline-flex items-center justify-center text-slate-400 select-none" 
-                        title="Không thể xóa vật tư đã có giao dịch kho"
+                        title="<%= lockTitle %>"
                       >
                         <i class="fa-solid fa-lock text-xs"></i>
                       </span>
