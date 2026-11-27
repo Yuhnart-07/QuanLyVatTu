@@ -187,9 +187,21 @@ async function runUpdate() {
     );
 
     // -----------------------------------------------------------------
-    // BƯỚC 5: Đảm bảo Roles, Quyền và Logins kiểm thử tồn tại (IF NOT EXISTS)
+    // BƯỚC 5: Đồng bộ Performance Indexes (database/tables/10_create_indexes.sql)
     // -----------------------------------------------------------------
-    console.log('\n[5/5] Kiem tra & bo sung Roles, Quyen va Logins kiem thu neu thieu...');
+    console.log('\n[5/6] Kiem tra & cap nhat chi muc hieu nang (Performance Indexes)...');
+    const indexFilePath = path.join(__dirname, '../../database/tables/10_create_indexes.sql');
+    if (fs.existsSync(indexFilePath)) {
+      await executeSqlFile(pool, indexFilePath);
+      console.log('   Da dong bo bo chi muc hieu nang (Performance Indexes).');
+    } else {
+      console.log('   Khong tim thay file 10_create_indexes.sql, bo qua.');
+    }
+
+    // -----------------------------------------------------------------
+    // BƯỚC 6: Đảm bảo Roles, Quyền và Logins kiểm thử tồn tại (IF NOT EXISTS)
+    // -----------------------------------------------------------------
+    console.log('\n[6/6] Kiem tra & bo sung Roles, Quyen va Logins kiem thu neu thieu...');
 
     await pool.request().batch(`
       -- 1. Đảm bảo Roles tồn tại

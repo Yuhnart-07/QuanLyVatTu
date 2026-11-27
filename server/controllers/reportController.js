@@ -69,3 +69,25 @@ exports.getSummaryInOutReport = async (req, res, next) => {
     res.json({ success: true, data });
   } catch (err) { next(err); }
 };
+
+// Xuất file Excel (.xlsx) cho báo cáo đang xem
+exports.exportExcel = async (req, res, next) => {
+  try {
+    const { type, year, fromDate, toDate } = req.query;
+    const exportedBy = req.user ? (req.user.hoTen || req.user.username) : 'Hệ thống';
+
+    const { buffer, filename } = await reportService.exportReportExcel({
+      type,
+      year,
+      fromDate,
+      toDate,
+      exportedBy
+    });
+
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
+  } catch (err) {
+    next(err);
+  }
+};

@@ -4,6 +4,15 @@
 // Trọng tâm Thành viên 2: Báo cáo 2.3 (DDH chưa hoàn tất) & Báo cáo 2.5 (Nhập kho 12 tháng)
 // ====================================================================================
 
+// Trạng thái báo cáo đang hiển thị để phục vụ In / Lưu PDF và Xuất Excel (.xlsx)
+let currentReportState = {
+  type: null,
+  title: '',
+  year: null,
+  fromDate: null,
+  toDate: null
+};
+
 /**
  * 1. TẢI VÀ HIỂN THỊ CÁC BÁO CÁO CƠ BẢN (KHÔNG CẦN CHỌN NGÀY)
  */
@@ -11,6 +20,14 @@ async function loadReport(type) {
   const container = document.getElementById('reportResultContainer');
   const titleEl = document.getElementById('reportTitle');
   const contentEl = document.getElementById('reportContent');
+
+  currentReportState = {
+    type,
+    title: '',
+    year: null,
+    fromDate: null,
+    toDate: null
+  };
 
   container.classList.remove('hidden');
   contentEl.innerHTML = '<div class="p-8 text-center text-slate-500"><i class="fa-solid fa-spinner fa-spin text-xl mr-2"></i> Đang tải dữ liệu báo cáo...</div>';
@@ -20,8 +37,9 @@ async function loadReport(type) {
 
   try {
     if (type === 'pending-orders') {
-      // BÁO CÁO 2.3 — ĐƠN ĐẶT HÀNG CHƯA HOÀN TẤT (THÀNH VIÊN 2)
-      titleEl.innerHTML = '<i class="fa-solid fa-clock-rotate-left text-indigo-600 mr-2"></i> BÁO CÁO 2.3: ĐƠN ĐẶT HÀNG CHƯA HOÀN TẤT (CHƯA NHẬP ĐỦ)';
+      // BÁO CÁO ĐƠN ĐẶT HÀNG CHƯA HOÀN TẤT (THÀNH VIÊN 2)
+      currentReportState.title = 'BÁO CÁO ĐƠN ĐẶT HÀNG CHƯA HOÀN TẤT';
+      titleEl.innerHTML = '<i class="fa-solid fa-clock-rotate-left text-indigo-600 mr-2"></i> BÁO CÁO ĐƠN ĐẶT HÀNG CHƯA HOÀN TẤT';
       
       const res = await apiRequest('/reports/pending-orders');
       const data = res.data || [];
@@ -47,9 +65,7 @@ async function loadReport(type) {
         totalConLai += conLai;
 
         const isChuaNhap = daNhap === 0;
-        const badgeClass = isChuaNhap 
-          ? 'bg-rose-50 text-rose-700 border-rose-200' 
-          : 'bg-amber-50 text-amber-700 border-amber-200';
+        const statusTextClass = isChuaNhap ? 'text-rose-600' : 'text-amber-700';
 
         rowsHtml += `
           <tr class="hover:bg-slate-50/80 transition text-xs">
@@ -64,18 +80,14 @@ async function loadReport(type) {
             <td class="p-2.5 text-right font-mono">${slDat.toLocaleString('vi-VN')}</td>
             <td class="p-2.5 text-right font-mono text-slate-500">${daNhap.toLocaleString('vi-VN')}</td>
             <td class="p-2.5 text-right font-mono font-bold text-rose-600">${conLai.toLocaleString('vi-VN')}</td>
-            <td class="p-2.5 text-center">
-              <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold border ${badgeClass}">
-                ${r.TrangThaiVatTu}
-              </span>
-            </td>
+            <td class="p-2.5 text-center font-medium ${statusTextClass}">${r.TrangThaiVatTu}</td>
           </tr>
         `;
       });
 
       contentEl.innerHTML = `
         <div class="space-y-4">
-          <div class="flex justify-between items-center text-xs p-3 bg-indigo-50/60 rounded-lg border border-indigo-100">
+          <div class="flex justify-between items-center text-xs p-3 bg-indigo-50/60 rounded-lg border border-indigo-100 no-print">
             <span class="text-slate-600">Tổng số dòng vật tư còn thiếu trong toàn hệ thống:</span>
             <span class="font-bold text-sm font-mono text-rose-600">${totalConLai.toLocaleString('vi-VN')} đơn vị</span>
           </div>
@@ -83,7 +95,7 @@ async function loadReport(type) {
           <table class="w-full text-left border-collapse border border-slate-200 rounded-lg overflow-hidden">
             <thead class="bg-slate-100 text-slate-700 uppercase text-[11px] font-bold border-b border-slate-200">
               <tr>
-                <th class="p-2.5 text-center w-10">#</th>
+                <th class="p-2.5 text-center w-10">STT</th>
                 <th class="p-2.5">Mã DDH</th>
                 <th class="p-2.5">Ngày Đặt</th>
                 <th class="p-2.5">Nhà Cung Cấp</th>
@@ -100,12 +112,20 @@ async function loadReport(type) {
             <tbody class="divide-y divide-slate-100 bg-white">
               ${rowsHtml}
             </tbody>
+            <tfoot class="bg-slate-100 font-bold border-t border-slate-200 text-xs">
+              <tr>
+                <td colspan="10" class="p-2.5 text-right uppercase">Tổng cộng số lượng còn thiếu:</td>
+                <td class="p-2.5 text-right font-mono text-rose-600">${totalConLai.toLocaleString('vi-VN')}</td>
+                <td class="p-2.5"></td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       `;
 
     } else if (type === 'employees') {
       // 2.1 Danh sách nhân viên
+      currentReportState.title = 'BÁO CÁO 2.1: DANH SÁCH NHÂN VIÊN';
       titleEl.innerHTML = '<i class="fa-solid fa-users text-indigo-600 mr-2"></i> BÁO CÁO 2.1: DANH SÁCH NHÂN VIÊN';
       const res = await apiRequest('/reports/employees');
       const data = res.data || [];
@@ -127,7 +147,7 @@ async function loadReport(type) {
         <table class="w-full text-left border-collapse border border-slate-200 text-xs">
           <thead class="bg-slate-100 font-bold uppercase text-[11px] border-b">
             <tr>
-              <th class="p-2 text-center w-10">#</th>
+              <th class="p-2 text-center w-10">STT</th>
               <th class="p-2">Mã NV</th>
               <th class="p-2">Họ và Tên</th>
               <th class="p-2">Địa Chỉ</th>
@@ -142,6 +162,7 @@ async function loadReport(type) {
 
     } else if (type === 'materials') {
       // 2.2 Danh mục vật tư
+      currentReportState.title = 'BÁO CÁO 2.2: DANH MỤC VẬT TƯ VÀ TỒN KHO';
       titleEl.innerHTML = '<i class="fa-solid fa-boxes-stacked text-indigo-600 mr-2"></i> BÁO CÁO 2.2: DANH MỤC VẬT TƯ VÀ TỒN KHO';
       const res = await apiRequest('/reports/materials');
       const data = res.data || [];
@@ -161,7 +182,7 @@ async function loadReport(type) {
         <table class="w-full text-left border-collapse border border-slate-200 text-xs">
           <thead class="bg-slate-100 font-bold uppercase text-[11px] border-b">
             <tr>
-              <th class="p-2 text-center w-10">#</th>
+              <th class="p-2 text-center w-10">STT</th>
               <th class="p-2">Mã VT</th>
               <th class="p-2">Tên Vật Tư</th>
               <th class="p-2 text-center">Đơn Vị Tính</th>
@@ -238,7 +259,16 @@ async function handleYearReportSubmit(e) {
     const data = res.data || [];
 
     const isReceipt = type === 'receipt';
-    titleEl.innerHTML = `<i class="fa-solid fa-calendar-days text-indigo-600 mr-2"></i> BÁO CÁO ${isReceipt ? '2.5: THỐNG KÊ PHIẾU NHẬP' : '2.6: THỐNG KÊ PHIẾU XUẤT'} NĂM ${year}`;
+    const reportTypeKey = isReceipt ? 'receipt-stats-year' : 'issue-stats-year';
+    const plainTitle = `BÁO CÁO ${isReceipt ? '2.5: THỐNG KÊ PHIẾU NHẬP' : '2.6: THỐNG KÊ PHIẾU XUẤT'} NĂM ${year}`;
+    currentReportState = {
+      type: reportTypeKey,
+      title: plainTitle,
+      year,
+      fromDate: null,
+      toDate: null
+    };
+    titleEl.innerHTML = `<i class="fa-solid fa-calendar-days text-indigo-600 mr-2"></i> ${plainTitle}`;
 
     let rowsHtml = '';
     let totalPhieu = 0;
@@ -266,7 +296,7 @@ async function handleYearReportSubmit(e) {
     contentEl.innerHTML = `
       <div class="space-y-4">
         <!-- Thẻ tóm tắt cả năm -->
-        <div class="grid grid-cols-2 gap-4 p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs">
+        <div class="grid grid-cols-2 gap-4 p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs no-print">
           <div>
             <span class="block text-slate-500">Tổng số phiếu ${isReceipt ? 'nhập' : 'xuất'} trong năm:</span>
             <span class="font-bold text-sm font-mono text-[#0088ff]">${totalPhieu.toLocaleString('vi-VN')} phiếu</span>
@@ -305,8 +335,97 @@ async function handleYearReportSubmit(e) {
 }
 
 /**
- * 3. HỖ TRỢ IN / XUẤT BÁO CÁO
+ * 3. HỖ TRỢ IN / LƯU PDF CHUẨN A4 (PHƯƠNG ÁN A)
  */
 function printReport() {
+  if (!currentReportState.type) {
+    showToast('warning', 'Vui lòng chọn và tải một báo cáo trước khi in hoặc lưu PDF.');
+    return;
+  }
+
+  const printTitleEl = document.getElementById('printReportTitle');
+  const printMetaEl = document.getElementById('printReportMeta');
+  const printDateLineEl = document.getElementById('printDateLine');
+  const now = new Date();
+
+  if (printTitleEl) {
+    printTitleEl.textContent = currentReportState.title || document.getElementById('reportTitle')?.innerText || 'BÁO CÁO HỆ THỐNG';
+  }
+  if (printMetaEl) {
+    if (currentReportState.year) {
+      printMetaEl.textContent = `Kỳ báo cáo: Năm ${currentReportState.year}  |  Thời điểm xuất: ${now.toLocaleString('vi-VN')}`;
+    } else if (currentReportState.fromDate && currentReportState.toDate) {
+      printMetaEl.textContent = `Kỳ báo cáo: từ ngày ${currentReportState.fromDate} đến ngày ${currentReportState.toDate}`;
+    } else {
+      printMetaEl.textContent = `Kỳ báo cáo: Tính đến ngày ${now.toLocaleDateString('vi-VN')} (${now.toLocaleTimeString('vi-VN')})`;
+    }
+  }
+  if (printDateLineEl) {
+    const day = String(now.getDate()).padStart(2, '0');
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const year = now.getFullYear();
+    printDateLineEl.textContent = `Ngày ${day} tháng ${month} năm ${year}`;
+  }
+
   window.print();
+}
+
+/**
+ * 4. XUẤT FILE EXCEL (.xlsx) THỰC TẾ TỪ BACKEND (PHƯƠNG ÁN A)
+ */
+async function exportCurrentReportExcel() {
+  if (!currentReportState.type) {
+    showToast('warning', 'Vui lòng chọn và tải một báo cáo trước khi xuất Excel.');
+    return;
+  }
+
+  const btn = document.getElementById('btnExportExcel');
+  const originalHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Đang xuất...</span>';
+  }
+
+  try {
+    const params = new URLSearchParams({ type: currentReportState.type });
+    if (currentReportState.year) params.set('year', String(currentReportState.year));
+    if (currentReportState.fromDate) params.set('fromDate', currentReportState.fromDate);
+    if (currentReportState.toDate) params.set('toDate', currentReportState.toDate);
+
+    const res = await fetch(`/reports/export-excel?${params.toString()}`, {
+      headers: { 'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/json' }
+    });
+
+    if (!res.ok) {
+      let errMsg = 'Không thể xuất file Excel cho báo cáo này.';
+      try {
+        const errJson = await res.json();
+        if (errJson && errJson.message) errMsg = errJson.message;
+      } catch (_) {}
+      throw new Error(errMsg);
+    }
+
+    const blob = await res.blob();
+    const disposition = res.headers.get('Content-Disposition') || '';
+    const match = disposition.match(/filename="?([^"]+)"?/i);
+    const filename = match ? match[1] : `BaoCao_${currentReportState.type}.xlsx`;
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+
+    showToast('success', `Đã xuất file Excel ${filename}`);
+  } catch (err) {
+    showToast('error', err.message || 'Lỗi khi xuất file Excel.');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = originalHtml;
+    }
+  }
 }

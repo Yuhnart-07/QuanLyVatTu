@@ -1,12 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_Report_ThongKePhieuNhap.sql
--- Mô tả: Báo cáo 2.5 — Thống kê số lượng phiếu nhập và tổng giá trị nhập theo 12 tháng
---         Sử dụng bảng ảo 12 tháng và COUNT(DISTINCT) để chống đếm lặp phiếu.
--- Người phụ trách: Thành viên 2 (Báo biểu nhập kho)
--- Tham chiếu: De.md Mục II.2.5, docs/03-BUSINESS_MODULES.md (RULE_REPORT_2_5)
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -29,32 +20,51 @@ BEGIN
     IF @Nam IS NULL OR @Nam <= 0
         SET @Nam = YEAR(GETDATE());
 
-    -- 1. Tạo bảng ảo 12 tháng
-    WITH Thang12CTE AS (
-        SELECT 1 AS Thang UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL 
-        SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL 
-        SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9 UNION ALL 
-        SELECT 10 UNION ALL SELECT 11 UNION ALL SELECT 12
+    -- Chuẩn bị khoảng ngày đầu năm và cuối năm (SARGable Boundary)
+    DECLARE @TuNgay DATE = DATEFROMPARTS(@Nam, 1, 1);
+    DECLARE @DenNgay DATE = DATEFROMPARTS(@Nam, 12, 31);
+
+    -- Bảng ảo 12 tháng bằng cú pháp VALUES 
+    WITH Thang12CTE(Thang) AS (
+        SELECT * FROM (VALUES (1),(2),(3),(4),(5),(6),(7),(8),(9),(10),(11),(12)) AS t(Thang)
     ),
-    -- 2. Thống kê dữ liệu thực tế từ PhieuNhap và CTPN trong năm chỉ định
-    DuLieuNhapCTE AS (
+    -- 1. Chọn trước: Lọc danh sách phiếu nhập trong năm chỉ định (Index Seek trên IX_PhieuNhap_NGAY)
+    PhieuTrongNamCTE AS (
         SELECT 
-            MONTH(pn.NGAY) AS Thang,
-            COUNT(DISTINCT pn.MAPN) AS SoPhieu,
-            SUM(ct.SOLUONG * ct.DONGIA) AS TongTriGia
-        FROM dbo.PhieuNhap pn
-        INNER JOIN dbo.CTPN ct ON pn.MAPN = ct.MAPN
-        WHERE YEAR(pn.NGAY) = @Nam
-        GROUP BY MONTH(pn.NGAY)
+            MAPN,
+            MONTH(NGAY) AS Thang
+        FROM dbo.PhieuNhap WITH (INDEX=IX_PhieuNhap_NGAY)
+        WHERE NGAY >= @TuNgay AND NGAY <= @DenNgay
+    ),
+    -- 2. Chiếu CTPN & kết nối sau: Tính trị giá từng phiếu nhập từ danh sách phiếu đã lọc
+    TienTungPhieuCTE AS (
+        SELECT 
+            pn.MAPN,
+            pn.Thang,
+            SUM(ct.SOLUONG * ct.DONGIA) AS TriGiaPhieu
+        FROM PhieuTrongNamCTE pn
+        INNER JOIN (
+            SELECT MAPN, SOLUONG, DONGIA
+            FROM dbo.CTPN
+        ) ct ON pn.MAPN = ct.MAPN
+        GROUP BY pn.MAPN, pn.Thang
+    ),
+    -- 3. Thống kê số phiếu và tổng tiền theo tháng (Không cần COUNT DISTINCT tốn kém)
+    DuLieuThangCTE AS (
+        SELECT 
+            Thang,
+            COUNT(MAPN) AS SoPhieu,
+            SUM(TriGiaPhieu) AS TongTriGia
+        FROM TienTungPhieuCTE
+        GROUP BY Thang
     )
-    -- 3. LEFT JOIN để đảm bảo tháng không có giao dịch vẫn hiển thị 0
     SELECT 
         t.Thang,
         @Nam AS Nam,
         ISNULL(d.SoPhieu, 0) AS SoPhieuNhap,
         ISNULL(d.TongTriGia, 0) AS TongGiaTriNhap
     FROM Thang12CTE t
-    LEFT JOIN DuLieuNhapCTE d ON t.Thang = d.Thang
+    LEFT JOIN DuLieuThangCTE d ON t.Thang = d.Thang
     ORDER BY t.Thang ASC;
 END;
 GO

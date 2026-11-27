@@ -1,10 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_NhanVien_GetById.sql
--- Mô tả: Lấy thông tin chi tiết một nhân viên theo mã nhân viên (MANV)
--- Tham chiếu: De.md Mục II.1.1, Rule.md mục 9
--- ====================================================================================
-
 USE QLVT;
 GO
 

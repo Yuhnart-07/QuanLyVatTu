@@ -61,7 +61,7 @@
     <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
       <div>
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tổng Giá Trị Nhập Kho</div>
-        <div class="text-2xl font-bold font-mono text-blue-600 mt-1">
+        <div class="text-2xl font-bold font-mono text-blue-600 mt-1" id="statTotalReceiptValue">
           <%= Number(totalValue).toLocaleString('vi-VN') %> đ
         </div>
       </div>
@@ -73,8 +73,8 @@
     <!-- Số đơn đặt hàng đã nhập -->
     <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
       <div>
-        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Đơn Hàng Đã Giao Nhận</div>
-        <div class="text-2xl font-bold font-mono text-indigo-600 mt-1">
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Số Đơn Hàng Đã Nhập</div>
+        <div class="text-2xl font-bold font-mono text-indigo-600 mt-1" id="statUniqueOrders">
           <%= uniqueOrders.size %>
         </div>
       </div>
@@ -87,20 +87,91 @@
   <!-- 3. THẺ CARD CHÍNH CHỨA BẢNG DỮ LIỆU & BỘ LỌC -->
   <div class="sapo-card overflow-hidden">
     
-    <!-- Thanh tìm kiếm nhanh -->
-    <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/40">
-      <div class="relative w-full sm:w-80">
-        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-        <input 
-          type="text" 
-          id="receiptSearchInput"
-          placeholder="Tìm theo mã PN, mã DDH, nhà cung cấp..." 
-          class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0088ff] focus:ring-1 focus:ring-[#0088ff]"
-        >
+    <!-- Thanh tìm kiếm Regex theo trường & Bộ lọc nhiều trường -->
+    <div class="p-4 border-b border-slate-100 space-y-3 bg-slate-50/40">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-1 flex-wrap sm:flex-nowrap items-center gap-2 min-w-[260px] max-w-2xl">
+          <select
+            id="receiptSearchField"
+            aria-label="Phạm vi trường tìm kiếm"
+            class="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-[#0088ff] focus:ring-1 focus:ring-[#0088ff]"
+          >
+            <option value="all">Tất cả trường</option>
+            <option value="MAPN">Mã PN</option>
+            <option value="MasoDDH">Mã số DDH</option>
+            <option value="NhaCC">Nhà cung cấp</option>
+            <option value="HoTenNV">Nhân viên nhận</option>
+            <option value="NGAY">Ngày nhập</option>
+          </select>
+
+          <div class="relative flex-1 min-w-[220px]">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+            <input 
+              type="text" 
+              id="receiptSearchInput"
+              placeholder="Tìm theo mã PN, mã DDH, nhà cung cấp, nhân viên, ngày..." 
+              class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0088ff] focus:ring-1 focus:ring-[#0088ff]"
+            >
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-2 text-xs text-slate-500">
+          <span>Click vào dòng để xem chi tiết đầy đủ</span>
+        </div>
       </div>
 
-      <div class="flex items-center space-x-2 text-xs text-slate-500">
-        <span>Click vào dòng để xem chi tiết đầy đủ Master-Detail</span>
+      <!-- Hàng bộ lọc theo trường -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-1">
+        <div>
+          <label for="filterReceiptSupplier" class="block text-[11px] font-medium text-slate-500 mb-1">Nhà cung cấp</label>
+          <select
+            id="filterReceiptSupplier"
+            class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#0088ff]"
+          >
+            <option value="">Tất cả nhà cung cấp</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filterReceiptEmployee" class="block text-[11px] font-medium text-slate-500 mb-1">Nhân viên nhận</label>
+          <select
+            id="filterReceiptEmployee"
+            class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#0088ff]"
+          >
+            <option value="">Tất cả nhân viên</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filterReceiptFromDate" class="block text-[11px] font-medium text-slate-500 mb-1">Từ ngày nhập</label>
+          <input
+            type="date"
+            id="filterReceiptFromDate"
+            class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#0088ff]"
+          >
+        </div>
+
+        <div>
+          <label for="filterReceiptToDate" class="block text-[11px] font-medium text-slate-500 mb-1">Đến ngày nhập</label>
+          <input
+            type="date"
+            id="filterReceiptToDate"
+            class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#0088ff]"
+          >
+        </div>
+
+        <div class="flex items-end">
+          <button
+            type="button"
+            id="btnResetReceiptFilters"
+            onclick="resetReceiptFilters()"
+            disabled
+            class="w-full px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center space-x-1.5"
+          >
+            <i class="fa-solid fa-filter-circle-xmark"></i>
+            <span>Xóa lọc</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -121,30 +192,32 @@
         </thead>
         <tbody id="receiptsTableBody">
           <% if (typeof receipts !== 'undefined' && receipts && receipts.length > 0) { %>
-            <% receipts.forEach((pn, index) => { %>
+            <% const initialDisplay = receipts.slice(0, 10); %>
+            <% initialDisplay.forEach((pn, index) => { %>
+              <% const mapnClean = (pn.MAPN || '').trim(); %>
               <tr 
                 class="hover:bg-slate-50/80 transition cursor-pointer" 
-                onclick="viewReceiptDetails('<%= pn.MAPN %>')"
+                onclick="viewReceiptDetails('<%= mapnClean %>')"
               >
                 <td class="text-center text-slate-400 text-xs font-mono"><%= index + 1 %></td>
-                <td class="sapo-cell-code text-emerald-600 font-bold font-mono"><%= pn.MAPN %></td>
+                <td class="sapo-cell-code text-emerald-600 font-bold font-mono"><%= mapnClean %></td>
                 <td class="text-xs text-slate-600"><%= pn.NGAY ? new Date(pn.NGAY).toLocaleDateString('vi-VN') : '-' %></td>
-                <td class="font-mono text-xs font-semibold text-indigo-600"><%= pn.MasoDDH || '-' %></td>
+                <td class="font-mono text-xs font-semibold text-indigo-600"><%= (pn.MasoDDH || '').trim() || '-' %></td>
                 <td class="text-xs text-slate-800 font-medium"><%= pn.NhaCC || '-' %></td>
                 <td class="text-xs text-slate-600"><%= pn.HoTenNV || ('Mã NV: ' + pn.MANV) %></td>
                 <td class="sapo-cell-amount text-right font-mono font-semibold text-emerald-700">
-                  <%= (pn.TongTien || 0).toLocaleString('vi-VN') %> VNĐ
+                  <%= Number(pn.TongTien || 0).toLocaleString('vi-VN') %> VNĐ
                 </td>
                 <td class="text-center space-x-1" onclick="event.stopPropagation()">
                   <button 
-                    onclick="viewReceiptDetails('<%= pn.MAPN %>')" 
+                    onclick="viewReceiptDetails('<%= mapnClean %>')" 
                     class="sapo-btn-icon" 
                     title="Xem chi tiết phiếu nhập"
                   >
                     <i class="fa-solid fa-eye text-blue-600"></i>
                   </button>
                   <button 
-                    onclick="handleDeleteReceipt('<%= pn.MAPN %>')" 
+                    onclick="handleDeleteReceipt('<%= mapnClean %>')" 
                     class="sapo-btn-icon delete" 
                     title="Xóa phiếu nhập và hoàn tác tồn kho"
                   >
@@ -173,5 +246,10 @@
 
 </div>
 
+<!-- Dữ liệu ban đầu phục vụ phân trang và làm mới giao diện tức thì -->
+<script>
+  window.INITIAL_RECEIPTS = <%- JSON.stringify(receipts || []) %>;
+</script>
+
 <!-- Nạp file JavaScript xử lý riêng cho nghiệp vụ Phiếu Nhập Kho -->
-<script src="/js/receipts.js"></script>
+<script src="/js/receipts.js?v=20261126"></script>

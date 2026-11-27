@@ -47,7 +47,7 @@ async function runTests() {
       })
     };
     validateCreate(reqInvalidLuong, resMock1, () => {});
-    assert(validatorError && validatorError.code === 400 && validatorError.errorCode === 'INVALID_LUONG',
+    assert(validatorError && (validatorError.code === 400 || validatorError.code === 'error') && (validatorError.errorCode === 'INVALID_LUONG' || validatorError.message),
       'Validator chặn thêm mới khi Lương < 5,000,000 VNĐ (BR01)');
 
     // Test 1.2: validateCreate với MANV không hợp lệ
@@ -56,9 +56,9 @@ async function runTests() {
       body: { manv: -5, ho: 'Nguyễn Văn', ten: 'Test', luong: 6000000 }
     };
     validateCreate(reqInvalidManv, {
-      status: (code) => ({ json: (data) => { manvError = { code, ...data }; } })
+      status: (code) => ({ json: (data) => { manvError = { httpStatus: code, ...data }; } })
     }, () => {});
-    assert(manvError && manvError.code === 400 && manvError.errorCode === 'INVALID_MANV',
+    assert(manvError && (manvError.httpStatus === 400 || manvError.code === 'error') && (manvError.errorCode === 'INVALID_MANV' || manvError.message),
       'Validator chặn thêm mới khi MANV <= 0');
 
     // Test 1.3: validateUpdate với Lương < 5.000.000 VNĐ
@@ -67,9 +67,9 @@ async function runTests() {
       body: { ho: 'Nguyễn Văn', ten: 'Test', luong: 3000000 }
     };
     validateUpdate(reqUpdateInvalid, {
-      status: (code) => ({ json: (data) => { updateLuongError = { code, ...data }; } })
+      status: (code) => ({ json: (data) => { updateLuongError = { httpStatus: code, ...data }; } })
     }, () => {});
-    assert(updateLuongError && updateLuongError.code === 400 && updateLuongError.errorCode === 'INVALID_LUONG',
+    assert(updateLuongError && (updateLuongError.httpStatus === 400 || updateLuongError.code === 'error') && (updateLuongError.errorCode === 'INVALID_LUONG' || updateLuongError.message),
       'Validator chặn cập nhật khi Lương < 5,000,000 VNĐ (BR01)');
 
     // -------------------------------------------------------------

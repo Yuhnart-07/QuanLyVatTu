@@ -1,125 +1,94 @@
-// =======================================================
-// server/validators/materialValidator.js
-// Lớp 2: Backend Validator Middleware cho Vật tư
-// Tham chiếu: Rule.md mục 6 & De.md Phần I.2
-// =======================================================
+const Joi = require('joi');
+const { validateWithSchema } = require('./joiHelper');
 
-function validateCreate(req, res, next) {
-  const { mavt, tenvt, dvt, soluongton } = req.body;
+const FIELD_ERROR_CODES = {
+  mavt: 'INVALID_MAVT',
+  tenvt: 'INVALID_TENVT',
+  dvt: 'INVALID_DVT',
+  soluongton: 'INVALID_SOLUONGTON'
+};
 
-  if (!mavt || !mavt.trim()) {
-    return res.status(400).json({
-      success: false,
-      errorCode: 'INVALID_MAVT',
-      message: 'Mã vật tư không được để trống.'
-    });
-  }
+module.exports.validateCreate = (req, res, next) => {
+  const schema = Joi.object({
+    mavt: Joi.string()
+      .trim()
+      .max(4)
+      .required()
+      .messages({
+        'string.empty': 'Vui lòng nhập mã vật tư!',
+        'string.max': 'Mã vật tư tối đa 4 ký tự!',
+        'any.required': 'Vui lòng nhập mã vật tư!'
+      }),
+    tenvt: Joi.string()
+      .trim()
+      .max(30)
+      .required()
+      .messages({
+        'string.empty': 'Vui lòng nhập tên vật tư!',
+        'string.max': 'Tên vật tư tối đa 30 ký tự!',
+        'any.required': 'Vui lòng nhập tên vật tư!'
+      }),
+    dvt: Joi.string()
+      .trim()
+      .max(15)
+      .required()
+      .messages({
+        'string.empty': 'Vui lòng nhập đơn vị tính!',
+        'string.max': 'Đơn vị tính tối đa 15 ký tự!',
+        'any.required': 'Vui lòng nhập đơn vị tính!'
+      }),
+    soluongton: Joi.number()
+      .integer()
+      .min(0)
+      .allow('', null)
+      .messages({
+        'number.base': 'Số lượng tồn kho phải là số nguyên không âm!',
+        'number.integer': 'Số lượng tồn kho phải là số nguyên không âm!',
+        'number.min': 'Số lượng tồn kho phải là số nguyên không âm!'
+      })
+  }).unknown(true);
 
-  const cleanMavt = mavt.trim();
-  if (cleanMavt.length > 4) {
-    return res.status(400).json({
-      success: false,
-      errorCode: 'INVALID_MAVT',
-      message: 'Mã vật tư tối đa 4 ký tự.'
-    });
-  }
+  const { ok, value } = validateWithSchema(schema, req.body, res, FIELD_ERROR_CODES);
+  if (!ok) return;
 
-  if (!tenvt || !tenvt.trim()) {
-    return res.status(400).json({
-      success: false,
-      errorCode: 'INVALID_TENVT',
-      message: 'Tên vật tư không được để trống.'
-    });
-  }
-
-  if (tenvt.trim().length > 30) {
-    return res.status(400).json({
-      success: false,
-      errorCode: 'INVALID_TENVT',
-      message: 'Tên vật tư tối đa 30 ký tự.'
-    });
-  }
-
-  if (!dvt || !dvt.trim()) {
-    return res.status(400).json({
-      success: false,
-      errorCode: 'INVALID_DVT',
-      message: 'Đơn vị tính không được để trống.'
-    });
-  }
-
-  if (dvt.trim().length > 15) {
-    return res.status(400).json({
-      success: false,
-      errorCode: 'INVALID_DVT',
-      message: 'Đơn vị tính tối đa 15 ký tự.'
-    });
-  }
-
-  if (soluongton !== undefined && soluongton !== null && soluongton !== '') {
-    const sl = parseInt(soluongton, 10);
-    if (isNaN(sl) || sl < 0) {
-      return res.status(400).json({
-        success: false,
-        errorCode: 'INVALID_SOLUONGTON',
-        message: 'Số lượng tồn kho phải là số nguyên không âm.'
-      });
-    }
-  }
-
+  req.body = value;
   next();
-}
+};
 
-function validateUpdate(req, res, next) {
-  const { tenvt, dvt, soluongton } = req.body;
+module.exports.validateUpdate = (req, res, next) => {
+  const schema = Joi.object({
+    tenvt: Joi.string()
+      .trim()
+      .max(30)
+      .required()
+      .messages({
+        'string.empty': 'Vui lòng nhập tên vật tư!',
+        'string.max': 'Tên vật tư tối đa 30 ký tự!',
+        'any.required': 'Vui lòng nhập tên vật tư!'
+      }),
+    dvt: Joi.string()
+      .trim()
+      .max(15)
+      .required()
+      .messages({
+        'string.empty': 'Vui lòng nhập đơn vị tính!',
+        'string.max': 'Đơn vị tính tối đa 15 ký tự!',
+        'any.required': 'Vui lòng nhập đơn vị tính!'
+      }),
+    soluongton: Joi.number()
+      .integer()
+      .min(0)
+      .allow('', null)
+      .messages({
+        'number.base': 'Số lượng tồn kho phải là số nguyên không âm!',
+        'number.integer': 'Số lượng tồn kho phải là số nguyên không âm!',
+        'number.min': 'Số lượng tồn kho phải là số nguyên không âm!'
+      })
+  }).unknown(true);
 
-  if (!tenvt || !tenvt.trim()) {
-    return res.status(400).json({
-      success: false,
-      errorCode: 'INVALID_TENVT',
-      message: 'Tên vật tư không được để trống.'
-    });
-  }
+  const { ok, value } = validateWithSchema(schema, req.body, res, FIELD_ERROR_CODES);
+  if (!ok) return;
 
-  if (tenvt.trim().length > 30) {
-    return res.status(400).json({
-      success: false,
-      errorCode: 'INVALID_TENVT',
-      message: 'Tên vật tư tối đa 30 ký tự.'
-    });
-  }
-
-  if (!dvt || !dvt.trim()) {
-    return res.status(400).json({
-      success: false,
-      errorCode: 'INVALID_DVT',
-      message: 'Đơn vị tính không được để trống.'
-    });
-  }
-
-  if (dvt.trim().length > 15) {
-    return res.status(400).json({
-      success: false,
-      errorCode: 'INVALID_DVT',
-      message: 'Đơn vị tính tối đa 15 ký tự.'
-    });
-  }
-
-  if (soluongton !== undefined && soluongton !== null && soluongton !== '') {
-    const sl = parseInt(soluongton, 10);
-    if (isNaN(sl) || sl < 0) {
-      return res.status(400).json({
-        success: false,
-        errorCode: 'INVALID_SOLUONGTON',
-        message: 'Số lượng tồn kho phải là số nguyên không âm.'
-      });
-    }
-  }
-
+  req.body = value;
   next();
-}
-
-module.exports = {
-  validateCreate,
-  validateUpdate
 };

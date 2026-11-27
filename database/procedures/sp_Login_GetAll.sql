@@ -1,11 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_Login_GetAll.sql
--- Mô tả: Lấy danh sách toàn bộ nhân viên kèm trạng thái tài khoản Login SQL Server.
---         Phục vụ nạp dữ liệu Dropdown chọn nhân viên và Bảng đối soát tài khoản (Mục 3.1).
--- Tham chiếu: De.md Mục II.3.1, Rule 04, PhanTichNghiepVu.md UC05
--- ====================================================================================
-
 USE QLVT;
 GO
 

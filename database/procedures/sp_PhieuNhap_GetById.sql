@@ -1,11 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_PhieuNhap_GetById.sql
--- Mô tả: Lấy thông tin chi tiết của 1 phiếu nhập kho (Master + Details)
--- Người phụ trách: Thành viên 2 (Nhập kho)
--- Tham chiếu: Rule 01 & docs/03-BUSINESS_MODULES.md
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -24,20 +16,54 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- Recordset 1: Master (Thông tin phiếu cha)
-    SELECT 
-        pn.MAPN,
-        pn.NGAY,
-        pn.MasoDDH,
-        ddh.NhaCC,
-        pn.MANV,
-        ISNULL(RTRIM(nv.HO) + ' ' + RTRIM(nv.TEN), N'Chưa rõ') AS HoTenNV
-    FROM dbo.PhieuNhap pn
-    LEFT JOIN dbo.DatHang ddh ON pn.MasoDDH = ddh.MasoDDH
-    LEFT JOIN dbo.Nhanvien nv ON pn.MANV = nv.MANV
-    WHERE pn.MAPN = @MAPN;
+    -- 1: Thông tin phiếu cha
+    -- Quy tắc 2 (Khử phép kết): Vì @MAPN là khóa chính (tối đa 1 dòng),
+    -- truy vấn riêng NhaCC và HoTenNV vào biến để loại bỏ 2 phép LEFT JOIN.
+    DECLARE @Found BIT = 0;
+    DECLARE @NGAY DATE = NULL;
+    DECLARE @MasoDDH NCHAR(8) = NULL;
+    DECLARE @MANV INT = NULL;
+    DECLARE @NhaCC NVARCHAR(100) = NULL;
+    DECLARE @HoTenNV NVARCHAR(55) = NULL;
 
-    -- Recordset 2: Details (Danh sách dòng vật tư con)
+    SELECT 
+        @Found = 1,
+        @NGAY = NGAY,
+        @MasoDDH = MasoDDH,
+        @MANV = MANV
+    FROM dbo.PhieuNhap
+    WHERE MAPN = @MAPN;
+
+    IF @Found = 1
+    BEGIN
+        IF @MasoDDH IS NOT NULL
+            SELECT @NhaCC = NhaCC FROM dbo.DatHang WHERE MasoDDH = @MasoDDH;
+
+        IF @MANV IS NOT NULL
+            SELECT @HoTenNV = RTRIM(HO) + ' ' + RTRIM(TEN) FROM dbo.Nhanvien WHERE MANV = @MANV;
+    END;
+
+    -- Luôn trả về Recordset 1 (0 dòng nếu không tìm thấy, 1 dòng nếu tìm thấy)
+    SELECT 
+        @MAPN AS MAPN,
+        @NGAY AS NGAY,
+        @MasoDDH AS MasoDDH,
+        @NhaCC AS NhaCC,
+        @MANV AS MANV,
+        ISNULL(@HoTenNV, N'Chưa rõ') AS HoTenNV
+    WHERE @Found = 1;
+
+    -- 2: Danh sách dòng vật tư con
+    -- Quy tắc 1: Chọn & chiếu CTPN theo @MAPN, chiếu Vattu trước khi kết
+    ;WITH ChiTietCTE AS (
+        SELECT MAPN, MAVT, SOLUONG, DONGIA
+        FROM dbo.CTPN
+        WHERE MAPN = @MAPN
+    ),
+    VatTuCTE AS (
+        SELECT MAVT, TENVT, DVT
+        FROM dbo.Vattu
+    )
     SELECT 
         ct.MAPN,
         ct.MAVT,
@@ -46,9 +72,8 @@ BEGIN
         ct.SOLUONG,
         ct.DONGIA,
         (ct.SOLUONG * ct.DONGIA) AS THANHTIEN
-    FROM dbo.CTPN ct
-    INNER JOIN dbo.Vattu vt ON ct.MAVT = vt.MAVT
-    WHERE ct.MAPN = @MAPN
+    FROM ChiTietCTE ct
+    INNER JOIN VatTuCTE vt ON ct.MAVT = vt.MAVT
     ORDER BY ct.MAVT ASC;
 END;
 GO

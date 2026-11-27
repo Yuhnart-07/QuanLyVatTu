@@ -527,17 +527,92 @@ body {
   background: #94a3b8;
 }
 
-/* Chế độ in báo cáo chuẩn */
+.print-only {
+  display: none;
+}
+
+/* Chế độ in báo cáo chuẩn A4 */
 @media print {
-  header, aside, .sapo-btn, .sapo-search-box, .no-print {
+  @page {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  html, body, #appLayoutRoot, #appMainColumn, #appMainContent {
+    height: auto !important;
+    width: 100% !important;
+    overflow: visible !important;
+    display: block !important;
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  header, aside, .sapo-btn, .sapo-search-box, .no-print, #appModal, #confirmModal, #sapoToastContainer {
     display: none !important;
   }
-  main {
-    padding: 0 !important;
-    background: #ffffff !important;
+
+  .print-only {
+    display: block !important;
   }
-  .sapo-card {
+
+  tr.print-only {
+    display: table-row !important;
+  }
+
+  .sapo-card, #reportResultContainer {
     border: none !important;
     box-shadow: none !important;
+    padding: 12mm 14mm !important;
+    font-family: "Times New Roman", Times, serif !important;
+    color: #0f172a !important;
+  }
+
+  #reportContent {
+    overflow: visible !important;
+  }
+
+  #reportContent table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto;
+    font-size: 11pt !important;
+  }
+
+  #reportContent th,
+  #reportContent td {
+    border: 1px solid #1e293b !important;
+    padding: 5px 6px !important;
+    color: #0f172a !important;
+    background: #ffffff !important;
+  }
+
+  #reportContent td span {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    color: #0f172a !important;
+    font-weight: 400 !important;
+  }
+
+  #reportContent thead th {
+    background: #f8fafc !important;
+    font-weight: 700 !important;
+  }
+
+  #reportContent thead {
+    display: table-header-group;
+  }
+
+  #reportContent tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

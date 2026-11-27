@@ -58,3 +58,9 @@ exports.getOrderItems = async (masoDDH) => {
   return result.recordset;
 };
 
+exports.getAvailableOrders = async () => {
+  const pool = await getPool();
+  const result = await pool.request().execute('sp_PhieuNhap_GetAvailableOrders');
+  return result.recordset;
+};
+

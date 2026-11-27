@@ -40,7 +40,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
   <!-- Sapo Design System Stylesheet -->
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/style.css?v=20261126_2">
 
   <!-- Sapo Base UI Engine & Utilities -->
   <script src="/js/main.js"></script>
@@ -49,19 +49,19 @@
 
   <% if (typeof currentUser !== 'undefined' && currentUser) { %>
     <!-- ================= CHẾ ĐỘ DASHBOARD QUẢN LÝ (ĐÃ ĐĂNG NHẬP) ================= -->
-    <div class="flex h-screen w-screen overflow-hidden">
+    <div id="appLayoutRoot" class="flex h-screen w-screen overflow-hidden">
       
       <!-- 1. SIDEBAR CỐ ĐỊNH BÊN TRÁI (DARK NAVY #111827) -->
       <%- include('../components/sidebar') %>
 
       <!-- 2. KHUNG CHÍNH (TOPBAR + NỘI DUNG CUỘN) -->
-      <div class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+      <div id="appMainColumn" class="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
         
         <!-- Thanh điều hướng trên cùng (Clean White) -->
         <%- include('../components/navbar') %>
 
         <!-- Vùng nội dung chính (Nền Slate #F4F6F8, cuộn độc lập) -->
-        <main class="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#f4f6f8]">
+        <main id="appMainContent" class="flex-1 overflow-y-auto p-4 sm:p-6 bg-[#f4f6f8]">
           <div class="max-w-[1400px] mx-auto">
             <%- body %>
           </div>

@@ -1,16 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_XoaLogin.sql
--- Mô tả: Xóa tài khoản đăng nhập SQL Server và thu hồi toàn bộ quyền liên kết:
---         1. Kiểm tra an toàn: Tồn tại login, không xóa 'sa', không xóa tài khoản đang đăng nhập.
---         2. Gỡ bỏ quyền server role securityadmin (nếu có).
---         3. Tìm Database User tương ứng trong CSDL QLVT (theo SID liên kết).
---         4. Thu hồi Database User khỏi các nhóm quyền Admin, Nhanvien.
---         5. Xóa Database User khỏi CSDL QLVT.
---         6. Xóa Server Login khỏi máy chủ SQL Server.
--- Tham chiếu: De.md Mục II.3.1, Rule 04, PhanTichNghiepVu.md UC05
--- ====================================================================================
-
 USE QLVT;
 GO
 
