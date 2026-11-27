@@ -14,6 +14,42 @@ exports.getAll = async () => {
   return result.recordset;
 };
 
+exports.search = async ({ searchField, q, nhaCC, manv, fromDate, toDate, page, pageSize }) => {
+  const pool = await getPool();
+  const result = await pool.request()
+    .input('SearchField', sql.NVarChar(20), searchField || 'all')
+    .input('TuKhoa', sql.NVarChar(100), q || null)
+    .input('NhaCC', sql.NVarChar(100), nhaCC || null)
+    .input('MANV', sql.Int, manv || null)
+    .input('TuNgay', sql.Date, fromDate || null)
+    .input('DenNgay', sql.Date, toDate || null)
+    .input('PageIndex', sql.Int, page || 1)
+    .input('PageSize', sql.Int, pageSize || 10)
+    .execute('sp_PhieuNhap_Search');
+
+  const items = result.recordsets[0] || [];
+  const summaryRow = (result.recordsets[1] && result.recordsets[1][0]) || {
+    TotalRecords: 0,
+    TotalValue: 0,
+    UniqueOrders: 0
+  };
+  const suppliers = (result.recordsets[2] || []).map(r => r.NhaCC).filter(Boolean);
+  const employees = result.recordsets[3] || [];
+
+  return {
+    items,
+    summary: {
+      totalRecords: Number(summaryRow.TotalRecords) || 0,
+      totalValue: Number(summaryRow.TotalValue) || 0,
+      uniqueOrders: Number(summaryRow.UniqueOrders) || 0
+    },
+    filterOptions: {
+      suppliers,
+      employees
+    }
+  };
+};
+
 exports.getById = async (mapn) => {
   const pool = await getPool();
   const result = await pool.request()

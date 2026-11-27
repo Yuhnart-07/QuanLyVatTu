@@ -5,44 +5,45 @@
 // Tham chiếu: Rule.md, docs/01-SYSTEM_RULES.md, docs/03-BUSINESS_MODULES.md
 // ====================================================================================
 
-let currentReceipts = [];
-let filteredReceipts = [];
+let receiptState = {
+  items: [],
+  summary: { totalRecords: 0, totalValue: 0, uniqueOrders: 0 },
+  pagination: { page: 1, pageSize: 10, totalRecords: 0, totalPages: 1 },
+  filterOptions: { suppliers: [], employees: [] }
+};
 let currentPage = 1;
 let pageSize = 10;
+let latestReceiptRequestId = 0;
 
 document.addEventListener('DOMContentLoaded', () => {
   initReceiptDataFromDOM();
-  populateReceiptFilterOptions();
 
-  const searchInput = document.getElementById('receiptSearchInput');
   const searchFieldSelect = document.getElementById('receiptSearchField');
   const supplierSelect = document.getElementById('filterReceiptSupplier');
   const employeeSelect = document.getElementById('filterReceiptEmployee');
   const fromDateInput = document.getElementById('filterReceiptFromDate');
   const toDateInput = document.getElementById('filterReceiptToDate');
 
-  if (searchInput) searchInput.addEventListener('input', applyReceiptFilters);
   if (searchFieldSelect) {
     searchFieldSelect.addEventListener('change', () => {
       updateReceiptSearchPlaceholder();
-      applyReceiptFilters();
     });
   }
-  if (supplierSelect) supplierSelect.addEventListener('change', applyReceiptFilters);
-  if (employeeSelect) employeeSelect.addEventListener('change', applyReceiptFilters);
-  if (fromDateInput) fromDateInput.addEventListener('change', applyReceiptFilters);
-  if (toDateInput) toDateInput.addEventListener('change', applyReceiptFilters);
+  if (supplierSelect) supplierSelect.addEventListener('change', () => fetchReceiptsFromServer(1));
+  if (employeeSelect) employeeSelect.addEventListener('change', () => fetchReceiptsFromServer(1));
+  if (fromDateInput) fromDateInput.addEventListener('change', () => fetchReceiptsFromServer(1));
+  if (toDateInput) toDateInput.addEventListener('change', () => fetchReceiptsFromServer(1));
 
   const pageSizeSelect = document.getElementById('pageSizeSelect');
   if (pageSizeSelect) {
-    pageSize = parseInt(pageSizeSelect.value, 10) || 10;
+    pageSize = parseInt(pageSizeSelect.value, 10) || receiptState.pagination.pageSize || 10;
     pageSizeSelect.addEventListener('change', (e) => {
       changePageSize(e.target.value);
     });
   }
 
   updateReceiptSearchPlaceholder();
-  applyReceiptFilters();
+  renderCurrentReceiptState();
 });
 
 function escapeHtml(str) {
@@ -61,126 +62,48 @@ function escapeJs(str) {
 }
 
 /**
- * Khởi tạo dữ liệu phiếu nhập từ server render
+ * Khởi tạo trạng thái phiếu nhập ban đầu do Server render từ Stored Procedure sp_PhieuNhap_Search
  */
 function initReceiptDataFromDOM() {
-  if (Array.isArray(window.INITIAL_RECEIPTS)) {
-    currentReceipts = window.INITIAL_RECEIPTS.map(r => ({
-      ...r,
-      MAPN: (r.MAPN || '').trim(),
-      MasoDDH: (r.MasoDDH || '').trim()
-    }));
-  } else {
-    currentReceipts = [];
-  }
-  filteredReceipts = [...currentReceipts];
-}
+  const initial = (typeof window.INITIAL_RECEIPT_STATE === 'object' && window.INITIAL_RECEIPT_STATE)
+    ? window.INITIAL_RECEIPT_STATE
+    : {};
 
-/**
- * Cập nhật 3 thẻ thống kê tổng quan (Quick Metrics)
- */
-function updateReceiptStatistics(list) {
-  const totalReceiptsEl = document.getElementById('statTotalReceipts');
-  const totalValueEl = document.getElementById('statTotalReceiptValue');
-  const uniqueOrdersEl = document.getElementById('statUniqueOrders');
+  const items = Array.isArray(initial.receipts)
+    ? initial.receipts.map(r => ({
+        ...r,
+        MAPN: (r.MAPN || '').trim(),
+        MasoDDH: (r.MasoDDH || '').trim()
+      }))
+    : [];
 
-  const count = list.length;
-  let totalValue = 0;
-  const uniqueOrders = new Set();
+  const summary = initial.summary || {
+    totalRecords: items.length,
+    totalValue: items.reduce((sum, r) => sum + (Number(r.TongTien) || 0), 0),
+    uniqueOrders: new Set(items.map(r => r.MasoDDH).filter(Boolean)).size
+  };
 
-  list.forEach(r => {
-    totalValue += Number(r.TongTien) || 0;
-    const maso = (r.MasoDDH || '').trim();
-    if (maso) uniqueOrders.add(maso);
-  });
+  const pagination = initial.pagination || {
+    page: 1,
+    pageSize: 10,
+    totalRecords: summary.totalRecords || items.length,
+    totalPages: Math.max(1, Math.ceil((summary.totalRecords || items.length) / 10))
+  };
 
-  if (totalReceiptsEl) totalReceiptsEl.innerText = count.toString();
-  if (totalValueEl) totalValueEl.innerText = `${Number(totalValue).toLocaleString('vi-VN')} đ`;
-  if (uniqueOrdersEl) uniqueOrdersEl.innerText = uniqueOrders.size.toString();
-}
+  const filterOptions = initial.filterOptions || { suppliers: [], employees: [] };
 
-function normalizeSearchText(str) {
-  if (str === null || str === undefined) return '';
-  if (typeof window.removeVietnameseTones === 'function') {
-    return window.removeVietnameseTones(str);
-  }
-  return String(str)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[đĐ]/g, m => (m === 'đ' ? 'd' : 'D'))
-    .toLowerCase()
-    .trim();
-}
-
-function getDateIsoString(dateVal) {
-  if (!dateVal) return '';
-  const raw = String(dateVal).trim();
-  const isoMatch = raw.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (isoMatch) return isoMatch[1];
-
-  const dt = new Date(dateVal);
-  if (Number.isNaN(dt.getTime())) return '';
-  const y = dt.getFullYear();
-  const m = String(dt.getMonth() + 1).padStart(2, '0');
-  const d = String(dt.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function getDateSearchVariants(dateVal) {
-  const iso = getDateIsoString(dateVal);
-  if (!iso) return [];
-  const [y, m, d] = iso.split('-');
-  return [
-    `${d}/${m}/${y}`,
-    `${parseInt(d, 10)}/${parseInt(m, 10)}/${y}`,
-    `${d}-${m}-${y}`,
-    iso
-  ];
-}
-
-function getFieldValuesForSearch(pn, searchField) {
-  const hoTenNV = pn.HoTenNV || (`Mã NV: ${pn.MANV}`);
-  switch (searchField) {
-    case 'MAPN':
-      return [pn.MAPN];
-    case 'MasoDDH':
-      return [pn.MasoDDH];
-    case 'NhaCC':
-      return [pn.NhaCC];
-    case 'HoTenNV':
-      return [hoTenNV, pn.MANV !== undefined && pn.MANV !== null ? String(pn.MANV) : ''];
-    case 'NGAY':
-      return getDateSearchVariants(pn.NGAY);
-    default:
-      return [
-        pn.MAPN,
-        pn.MasoDDH,
-        pn.NhaCC,
-        hoTenNV,
-        pn.MANV !== undefined && pn.MANV !== null ? String(pn.MANV) : '',
-        ...getDateSearchVariants(pn.NGAY)
-      ];
-  }
-}
-
-function compileSafeRegex(query) {
-  try {
-    const rawRegex = new RegExp(query, 'i');
-    const normalizedPattern = normalizeSearchText(query);
-    const normalizedRegex = normalizedPattern ? new RegExp(normalizedPattern, 'i') : rawRegex;
-    return { valid: true, rawRegex, normalizedRegex };
-  } catch (err) {
-    return { valid: false };
-  }
+  receiptState = { items, summary, pagination, filterOptions };
+  currentPage = Number(pagination.page) || 1;
+  pageSize = Number(pagination.pageSize) || 10;
 }
 
 const RECEIPT_SEARCH_HINTS = {
-  all: 'Tìm theo mã PN, mã DDH, nhà cung cấp, nhân viên, ngày...',
-  MAPN: 'Nhập mã phiếu nhập cần tìm (VD: PN000001)...',
-  MasoDDH: 'Nhập mã đơn đặt hàng cần tìm (VD: DDH00002)...',
-  NhaCC: 'Nhập tên nhà cung cấp (hỗ trợ không dấu)...',
-  HoTenNV: 'Nhập tên hoặc mã nhân viên nhận...',
-  NGAY: 'Nhập ngày nhập cần tìm (VD: 15/03/2024 hoặc 2024-03)...'
+  all: 'Nhập từ khóa bất kỳ (Mã PN, DDH, NCC, Nhân viên, Ngày) rồi bấm Tìm kiếm...',
+  MAPN: 'Nhập mã phiếu nhập (VD: PN000001) rồi bấm Tìm kiếm...',
+  MasoDDH: 'Nhập mã đơn đặt hàng (VD: DDH00002) rồi bấm Tìm kiếm...',
+  NhaCC: 'Nhập tên nhà cung cấp (hỗ trợ không dấu) rồi bấm Tìm kiếm...',
+  HoTenNV: 'Nhập tên hoặc mã nhân viên nhận rồi bấm Tìm kiếm...',
+  NGAY: 'Nhập ngày nhập (VD: 15/03/2024 hoặc 2024-03) rồi bấm Tìm kiếm...'
 };
 
 function updateReceiptSearchPlaceholder() {
@@ -191,43 +114,17 @@ function updateReceiptSearchPlaceholder() {
   }
 }
 
-function matchesSearchQuery(values, query, compiledRegex) {
-  if (!query) return true;
-
-  const cleanValues = values
-    .filter(v => v !== null && v !== undefined && String(v).trim() !== '')
-    .map(v => String(v).trim());
-
-  if (cleanValues.length === 0) return false;
-
-  if (compiledRegex && compiledRegex.valid) {
-    return cleanValues.some(val =>
-      compiledRegex.rawRegex.test(val) ||
-      compiledRegex.normalizedRegex.test(normalizeSearchText(val))
-    );
-  }
-
-  if (typeof window.matchSearchTerms === 'function') {
-    return window.matchSearchTerms(cleanValues, query);
-  }
-
-  const normalizedQuery = normalizeSearchText(query);
-  return cleanValues.some(val => normalizeSearchText(val).includes(normalizedQuery));
-}
-
 /**
- * Cập nhật danh sách lựa chọn cho các dropdown bộ lọc theo field
+ * Cập nhật danh sách lựa chọn cho các dropdown bộ lọc từ kết quả Stored Procedure
  */
-function populateReceiptFilterOptions() {
+function populateReceiptFilterOptions(filterOptions) {
   const supplierSelect = document.getElementById('filterReceiptSupplier');
   const employeeSelect = document.getElementById('filterReceiptEmployee');
+  const suppliers = Array.isArray(filterOptions?.suppliers) ? filterOptions.suppliers : [];
+  const employees = Array.isArray(filterOptions?.employees) ? filterOptions.employees : [];
 
   if (supplierSelect) {
     const prevSupplier = supplierSelect.value;
-    const suppliers = Array.from(new Set(
-      currentReceipts.map(r => (r.NhaCC || '').trim()).filter(Boolean)
-    )).sort((a, b) => a.localeCompare(b, 'vi'));
-
     supplierSelect.innerHTML = '<option value="">Tất cả nhà cung cấp</option>' +
       suppliers.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
     if (prevSupplier && suppliers.includes(prevSupplier)) {
@@ -237,13 +134,13 @@ function populateReceiptFilterOptions() {
 
   if (employeeSelect) {
     const prevEmployee = employeeSelect.value;
-    const employees = Array.from(new Set(
-      currentReceipts.map(r => (r.HoTenNV || (`Mã NV: ${r.MANV}`)).trim()).filter(Boolean)
-    )).sort((a, b) => a.localeCompare(b, 'vi'));
-
     employeeSelect.innerHTML = '<option value="">Tất cả nhân viên</option>' +
-      employees.map(emp => `<option value="${escapeHtml(emp)}">${escapeHtml(emp)}</option>`).join('');
-    if (prevEmployee && employees.includes(prevEmployee)) {
+      employees.map(emp => {
+        const manv = String(emp.MANV);
+        const label = emp.HoTenNV || `Mã NV: ${manv}`;
+        return `<option value="${escapeHtml(manv)}">${escapeHtml(label)}</option>`;
+      }).join('');
+    if (prevEmployee && employees.some(emp => String(emp.MANV) === prevEmployee)) {
       employeeSelect.value = prevEmployee;
     }
   }
@@ -258,58 +155,127 @@ function hasActiveReceiptFilters() {
   return Boolean(query || supplier || employee || fromDate || toDate);
 }
 
-/**
- * Kết hợp Tìm kiếm Regex (theo field chọn) + Bộ lọc theo field -> cập nhật bảng, phân trang & Quick Metrics
- */
-function applyReceiptFilters() {
-  const query = (document.getElementById('receiptSearchInput')?.value || '').trim();
-  const searchField = document.getElementById('receiptSearchField')?.value || 'all';
-  const supplier = document.getElementById('filterReceiptSupplier')?.value || '';
-  const employee = document.getElementById('filterReceiptEmployee')?.value || '';
-  const fromDate = document.getElementById('filterReceiptFromDate')?.value || '';
-  const toDate = document.getElementById('filterReceiptToDate')?.value || '';
-
-  const compiledRegex = query ? compileSafeRegex(query) : { valid: true };
-
-  filteredReceipts = currentReceipts.filter(pn => {
-    if (supplier && (pn.NhaCC || '').trim() !== supplier) {
-      return false;
-    }
-
-    const hoTenNV = (pn.HoTenNV || (`Mã NV: ${pn.MANV}`)).trim();
-    if (employee && hoTenNV !== employee) {
-      return false;
-    }
-
-    if (fromDate || toDate) {
-      const ngayIso = getDateIsoString(pn.NGAY);
-      if (!ngayIso) return false;
-      if (fromDate && ngayIso < fromDate) return false;
-      if (toDate && ngayIso > toDate) return false;
-    }
-
-    if (query) {
-      const values = getFieldValuesForSearch(pn, searchField);
-      if (!matchesSearchQuery(values, query, compiledRegex)) {
-        return false;
-      }
-    }
-
-    return true;
-  });
-
+function updateResetButtonState() {
   const btnReset = document.getElementById('btnResetReceiptFilters');
   if (btnReset) {
     btnReset.disabled = !hasActiveReceiptFilters();
   }
-
-  currentPage = 1;
-  renderPaginatedTable();
-  updateReceiptStatistics(filteredReceipts);
 }
 
-function handleReceiptSearch() {
-  applyReceiptFilters();
+/**
+ * Cập nhật 3 thẻ thống kê tổng quan (Quick Metrics) theo tổng kết từ Stored Procedure
+ */
+function updateReceiptStatistics(summary) {
+  const totalReceiptsEl = document.getElementById('statTotalReceipts');
+  const totalValueEl = document.getElementById('statTotalReceiptValue');
+  const uniqueOrdersEl = document.getElementById('statUniqueOrders');
+
+  const count = Number(summary?.totalRecords || 0);
+  const totalValue = Number(summary?.totalValue || 0);
+  const uniqueOrders = Number(summary?.uniqueOrders || 0);
+
+  if (totalReceiptsEl) totalReceiptsEl.innerText = count.toString();
+  if (totalValueEl) totalValueEl.innerText = `${totalValue.toLocaleString('vi-VN')} đ`;
+  if (uniqueOrdersEl) uniqueOrdersEl.innerText = uniqueOrders.toString();
+}
+
+function renderCurrentReceiptState() {
+  populateReceiptFilterOptions(receiptState.filterOptions);
+  updateResetButtonState();
+  updateReceiptStatistics(receiptState.summary);
+  renderReceiptsTable(receiptState.items, receiptState.pagination);
+  updatePaginationControls(receiptState.pagination);
+}
+
+/**
+ * Tạo query string chuẩn gửi lên backend (/receipts -> sp_PhieuNhap_Search)
+ */
+function buildReceiptSearchQuery(targetPage) {
+  const searchField = document.getElementById('receiptSearchField')?.value || 'all';
+  const q = (document.getElementById('receiptSearchInput')?.value || '').trim();
+  const nhaCC = document.getElementById('filterReceiptSupplier')?.value || '';
+  const manv = document.getElementById('filterReceiptEmployee')?.value || '';
+  const fromDate = document.getElementById('filterReceiptFromDate')?.value || '';
+  const toDate = document.getElementById('filterReceiptToDate')?.value || '';
+
+  const params = new URLSearchParams();
+  params.set('searchField', searchField);
+  if (q) params.set('q', q);
+  if (nhaCC) params.set('nhaCC', nhaCC);
+  if (manv) params.set('manv', manv);
+  if (fromDate) params.set('fromDate', fromDate);
+  if (toDate) params.set('toDate', toDate);
+  params.set('page', String(targetPage));
+  params.set('pageSize', String(pageSize));
+  return params;
+}
+
+/**
+ * Gọi API Backend (thực thi sp_PhieuNhap_Search) và đồng bộ toàn bộ bảng, Quick Metrics, phân trang
+ */
+async function fetchReceiptsFromServer(targetPage = 1) {
+  const fromDate = document.getElementById('filterReceiptFromDate')?.value || '';
+  const toDate = document.getElementById('filterReceiptToDate')?.value || '';
+  if (fromDate && toDate && fromDate > toDate) {
+    showToast('warning', 'Từ ngày nhập không được lớn hơn Đến ngày nhập.');
+    return false;
+  }
+
+  const reqId = ++latestReceiptRequestId;
+  const btnSearch = document.getElementById('btnSearchReceipts');
+  if (btnSearch) btnSearch.disabled = true;
+
+  try {
+    const params = buildReceiptSearchQuery(targetPage);
+    const res = await apiRequest(`/receipts?${params.toString()}`);
+    if (reqId !== latestReceiptRequestId) return false;
+
+    if (res && res.success) {
+      const serverPagination = res.pagination || {
+        page: targetPage,
+        pageSize,
+        totalRecords: Array.isArray(res.data) ? res.data.length : 0,
+        totalPages: 1
+      };
+
+      // Nếu trang hiện tại vượt quá tổng số trang sau khi xóa/lọc, tự động lùi về trang cuối hợp lệ
+      if (
+        serverPagination.totalRecords > 0 &&
+        Array.isArray(res.data) &&
+        res.data.length === 0 &&
+        targetPage > serverPagination.totalPages
+      ) {
+        return fetchReceiptsFromServer(serverPagination.totalPages);
+      }
+
+      receiptState = {
+        items: (res.data || []).map(r => ({
+          ...r,
+          MAPN: (r.MAPN || '').trim(),
+          MasoDDH: (r.MasoDDH || '').trim()
+        })),
+        summary: res.summary || { totalRecords: 0, totalValue: 0, uniqueOrders: 0 },
+        pagination: serverPagination,
+        filterOptions: res.filterOptions || receiptState.filterOptions
+      };
+
+      currentPage = Number(serverPagination.page) || 1;
+      pageSize = Number(serverPagination.pageSize) || pageSize;
+      renderCurrentReceiptState();
+      return true;
+    }
+  } catch (err) {
+    console.error('Lỗi khi tìm kiếm phiếu nhập từ máy chủ:', err);
+  } finally {
+    if (reqId === latestReceiptRequestId && btnSearch) {
+      btnSearch.disabled = false;
+    }
+  }
+  return false;
+}
+
+function handleSearchSubmit() {
+  fetchReceiptsFromServer(1);
 }
 
 function resetReceiptFilters() {
@@ -328,23 +294,20 @@ function resetReceiptFilters() {
   if (toDateInput) toDateInput.value = '';
 
   updateReceiptSearchPlaceholder();
-  applyReceiptFilters();
+  fetchReceiptsFromServer(1);
 }
 
 /**
- * Vẽ lại bảng phiếu nhập theo phân trang hiện tại
+ * Vẽ bảng phiếu nhập từ kết quả trả về của Stored Procedure
  */
-function renderPaginatedTable() {
+function renderReceiptsTable(items, pagination) {
   const tbody = document.getElementById('receiptsTableBody');
   if (!tbody) return;
 
-  const total = filteredReceipts.length;
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const list = Array.isArray(items) ? items : [];
+  const total = Number(pagination?.totalRecords || 0);
 
-  if (currentPage > totalPages) currentPage = totalPages;
-  if (currentPage < 1) currentPage = 1;
-
-  if (total === 0) {
+  if (total === 0 || list.length === 0) {
     const isFiltering = hasActiveReceiptFilters();
     const emptyMessage = isFiltering
       ? 'Không tìm thấy phiếu nhập nào khớp với điều kiện tìm kiếm / bộ lọc hiện tại.'
@@ -360,15 +323,14 @@ function renderPaginatedTable() {
         </td>
       </tr>
     `;
-    updatePaginationControls(0, 0, 0, totalPages);
     return;
   }
 
-  const startIndex = (currentPage - 1) * pageSize;
-  const endIndex = Math.min(startIndex + pageSize, total);
-  const pageItems = filteredReceipts.slice(startIndex, endIndex);
+  const pageNum = Number(pagination?.page || 1);
+  const sizeNum = Number(pagination?.pageSize || pageSize);
+  const startIndex = (pageNum - 1) * sizeNum;
 
-  tbody.innerHTML = pageItems.map((pn, idx) => {
+  tbody.innerHTML = list.map((pn, idx) => {
     const mapn = (pn.MAPN || '').trim();
     const masoDDH = (pn.MasoDDH || '').trim();
     const ngayFormatted = pn.NGAY ? new Date(pn.NGAY).toLocaleDateString('vi-VN') : '-';
@@ -408,11 +370,17 @@ function renderPaginatedTable() {
       </tr>
     `;
   }).join('');
-
-  updatePaginationControls(startIndex + 1, endIndex, total, totalPages);
 }
 
-function updatePaginationControls(start, end, total, totalPages) {
+function updatePaginationControls(pagination) {
+  const total = Number(pagination?.totalRecords || 0);
+  const totalPages = Math.max(1, Number(pagination?.totalPages || 1));
+  const page = Number(pagination?.page || 1);
+  const size = Number(pagination?.pageSize || pageSize);
+
+  const start = total > 0 ? (page - 1) * size + 1 : 0;
+  const end = total > 0 ? Math.min(page * size, total) : 0;
+
   const pageRangeText = document.getElementById('pageRangeText');
   const totalRecordsText = document.getElementById('totalRecordsText');
   const pageSizeSelect = document.getElementById('pageSizeSelect');
@@ -422,11 +390,11 @@ function updatePaginationControls(start, end, total, totalPages) {
 
   if (pageRangeText) pageRangeText.innerText = total > 0 ? `${start} - ${end}` : '0 - 0';
   if (totalRecordsText) totalRecordsText.innerText = total.toString();
-  if (pageSizeSelect && String(pageSizeSelect.value) !== String(pageSize)) {
-    pageSizeSelect.value = String(pageSize);
+  if (pageSizeSelect && String(pageSizeSelect.value) !== String(size)) {
+    pageSizeSelect.value = String(size);
   }
-  if (btnPrev) btnPrev.disabled = currentPage <= 1;
-  if (btnNext) btnNext.disabled = currentPage >= totalPages || total === 0;
+  if (btnPrev) btnPrev.disabled = page <= 1;
+  if (btnNext) btnNext.disabled = page >= totalPages || total === 0;
 
   if (pageContainer) {
     if (total === 0) {
@@ -434,12 +402,12 @@ function updatePaginationControls(start, end, total, totalPages) {
       return;
     }
 
-    const pages = getPaginationPageList(currentPage, totalPages);
+    const pages = getPaginationPageList(page, totalPages);
     pageContainer.innerHTML = pages.map(p => {
       if (p === '...') {
         return '<span class="px-1 text-slate-400 font-medium text-xs">...</span>';
       }
-      if (p === currentPage) {
+      if (p === page) {
         return `
           <button type="button"
             class="w-7 h-7 flex items-center justify-center rounded-lg bg-[#0088ff] text-white font-semibold text-xs shadow-sm"
@@ -475,19 +443,17 @@ function getPaginationPageList(current, total) {
 
 function changePageSize(newSize) {
   const size = parseInt(newSize, 10);
-  if (!isNaN(size) && size > 0) {
+  if (size === 10 || size === 20) {
     pageSize = size;
-    currentPage = 1;
-    renderPaginatedTable();
+    fetchReceiptsFromServer(1);
   }
 }
 
 function goToPage(page) {
   const p = parseInt(page, 10);
-  const totalPages = Math.max(1, Math.ceil(filteredReceipts.length / pageSize));
+  const totalPages = Math.max(1, Number(receiptState.pagination?.totalPages || 1));
   if (!isNaN(p) && p >= 1 && p <= totalPages) {
-    currentPage = p;
-    renderPaginatedTable();
+    fetchReceiptsFromServer(p);
   }
 }
 
@@ -496,29 +462,15 @@ function goToPrevPage() {
 }
 
 function goToNextPage() {
-  const totalPages = Math.max(1, Math.ceil(filteredReceipts.length / pageSize));
+  const totalPages = Math.max(1, Number(receiptState.pagination?.totalPages || 1));
   if (currentPage < totalPages) goToPage(currentPage + 1);
 }
 
 /**
- * Tải lại danh sách phiếu nhập từ Backend qua AJAX và cập nhật giao diện tức thì
+ * Tải lại danh sách phiếu nhập từ Backend qua Stored Procedure sp_PhieuNhap_Search
  */
-async function reloadReceiptsData() {
-  try {
-    const res = await apiRequest('/receipts');
-    if (res && res.success && Array.isArray(res.data)) {
-      currentReceipts = res.data.map(r => ({
-        ...r,
-        MAPN: (r.MAPN || '').trim(),
-        MasoDDH: (r.MasoDDH || '').trim()
-      }));
-
-      populateReceiptFilterOptions();
-      applyReceiptFilters();
-    }
-  } catch (err) {
-    console.error('Lỗi khi tải lại danh sách phiếu nhập:', err);
-  }
+async function reloadReceiptsData(targetPage = currentPage) {
+  await fetchReceiptsFromServer(targetPage);
 }
 
 /**
@@ -812,7 +764,7 @@ async function handleCreateReceiptSubmit(e) {
     mapnInput?.focus();
     return;
   }
-  if (currentReceipts.some(r => (r.MAPN || '').trim().toUpperCase() === mapn)) {
+  if ((receiptState.items || []).some(r => (r.MAPN || '').trim().toUpperCase() === mapn)) {
     showToast('error', `Mã phiếu nhập ${mapn} đã tồn tại trong danh sách.`);
     mapnInput?.focus();
     return;
@@ -1041,11 +993,12 @@ function handleDeleteReceipt(mapn) {
   });
 }
 
-// Gắn các hàm phân trang lên window để inline events hoạt động ổn định
+// Gắn các hàm phân trang và tìm kiếm lên window để inline events hoạt động ổn định
 if (typeof window !== 'undefined') {
   window.changePageSize = changePageSize;
   window.goToPage = goToPage;
   window.goToPrevPage = goToPrevPage;
   window.goToNextPage = goToNextPage;
-  window.renderPaginatedTable = renderPaginatedTable;
+  window.handleSearchSubmit = handleSearchSubmit;
+  window.resetReceiptFilters = resetReceiptFilters;
 }
