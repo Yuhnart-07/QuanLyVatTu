@@ -120,6 +120,39 @@ BEGIN
                 THROW 50001, N'Đơn giá đặt không được âm.', 1;
             END
 
+            -- Tính chênh lệch tồn kho (Moi - Cu) và kiểm tra chống âm kho
+            DECLARE @StockDelta TABLE (
+                MAVT  NCHAR(4) NOT NULL PRIMARY KEY,
+                Delta INT      NOT NULL
+            );
+
+            INSERT INTO @StockDelta (MAVT, Delta)
+            SELECT
+                COALESCE(n.mavt, o.MAVT) AS MAVT,
+                ISNULL(n.soluong, 0) - ISNULL(o.SOLUONG, 0) AS Delta
+            FROM (
+                SELECT MAVT, SOLUONG
+                FROM dbo.CTDDH
+                WHERE MasoDDH = @MasoDDH
+            ) o
+            FULL OUTER JOIN #TempCTDDH_Update n ON o.MAVT = n.mavt
+            WHERE ISNULL(n.soluong, 0) - ISNULL(o.SOLUONG, 0) <> 0;
+
+            IF EXISTS (
+                SELECT 1
+                FROM @StockDelta d
+                INNER JOIN dbo.Vattu vt ON vt.MAVT = d.MAVT
+                WHERE vt.Soluongton + d.Delta < 0
+            )
+            BEGIN
+                THROW 50001, N'Không thể cập nhật đơn đặt hàng vì số lượng tồn kho hiện tại không đủ để điều chỉnh giảm.', 1;
+            END
+
+            UPDATE vt
+            SET vt.Soluongton = vt.Soluongton + d.Delta
+            FROM dbo.Vattu vt
+            INNER JOIN @StockDelta d ON vt.MAVT = d.MAVT;
+
             -- Thay thế chi tiết cũ bằng chi tiết mới
             DELETE FROM dbo.CTDDH WHERE MasoDDH = @MasoDDH;
 

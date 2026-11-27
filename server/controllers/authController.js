@@ -6,13 +6,14 @@
 // =======================================================
 
 const authService = require('../services/authService');
+const { setSessionPool, getSessionPool, closeSessionPool } = require('../config/database');
 
 /**
  * Hiển thị form đăng nhập (GET /auth/login)
- * Nếu đã có session → redirect về trang chính
+ * Nếu đã có session và pool kết nối còn hoạt động → redirect về trang chính
  */
 exports.showLoginForm = (req, res) => {
-  if (req.session && req.session.user) {
+  if (req.session && req.session.user && getSessionPool(req.sessionID)) {
     return res.redirect('/employees');
   }
   // Truyền biến error (nếu có) để hiển thị thông báo lỗi trên form
@@ -26,13 +27,15 @@ exports.showLoginForm = (req, res) => {
 
 /**
  * Xử lý đăng nhập (POST /auth/login)
- * Lưu session: req.session.user = { manv, hoTen, username, role }
+ * Mở kết nối SQL Server trực tiếp bằng username/password người dùng nhập,
+ * lấy thông tin tài khoản từ kết nối đó và gắn pool vào session.
  * RULE 03: manv từ SP → session → req.user.manv (qua authMiddleware)
  */
 exports.login = async (req, res, next) => {
   try {
     const { username, password } = req.body;
-    const user = await authService.authenticate(username, password);
+    const trimmedUsername = (username || '').trim();
+    const { user, pool } = await authService.authenticateWithPool(trimmedUsername, password);
 
     // Lưu session người dùng (chuẩn Rule 03)
     req.session.user = {
@@ -42,6 +45,9 @@ exports.login = async (req, res, next) => {
       role: user.role,
       mustChangePassword: !!user.mustChangePassword
     };
+
+    // Gắn Connection Pool của chính tài khoản vừa đăng nhập vào Session ID hiện tại
+    await setSessionPool(req.sessionID, pool);
 
     // Phân biệt AJAX request vs Browser request
     if (req.xhr || req.headers.accept?.includes('application/json')) {
@@ -81,9 +87,10 @@ exports.login = async (req, res, next) => {
 
 /**
  * Đăng xuất (POST /auth/logout)
- * Hủy session và redirect về trang login
+ * Đóng Connection Pool của phiên, hủy session và redirect về trang login
  */
-exports.logout = (req, res) => {
+exports.logout = async (req, res) => {
+  await closeSessionPool(req.sessionID);
   req.session.destroy(() => {
     res.redirect('/auth/login');
   });
@@ -126,6 +133,9 @@ exports.changePassword = async (req, res, next) => {
   try {
     const { oldPassword, newPassword } = req.body;
     await authService.changePassword(req.user.username, oldPassword, newPassword);
+
+    // Mở lại Connection Pool của phiên với mật khẩu mới
+    await authService.refreshSessionPool(req.sessionID, req.user.username, newPassword);
 
     // Gỡ bỏ cờ bắt buộc đổi mật khẩu trong session ngay khi đổi thành công
     if (req.session && req.session.user) {

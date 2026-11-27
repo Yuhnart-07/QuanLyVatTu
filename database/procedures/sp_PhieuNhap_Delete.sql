@@ -1,8 +1,8 @@
 -- ====================================================================================
 -- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
 -- File: sp_PhieuNhap_Delete.sql
--- Mô tả: Xóa phiếu nhập kho và hoàn tác số lượng tồn kho (RULE 02)
---         Kiểm tra an toàn: Không cho phép xóa nếu tồn kho hiện tại < số lượng hoàn tác.
+-- Mô tả: Xóa phiếu nhập kho (RULE 02)
+--         (Tồn kho Vattu.Soluongton được quản lý tại Đơn đặt hàng theo Hướng 2, không trừ trùng khi xóa Phiếu nhập)
 -- Người phụ trách: Thành viên 2 (Nhập kho)
 -- Tham chiếu: docs/03-BUSINESS_MODULES.md
 -- ====================================================================================
@@ -34,29 +34,10 @@ BEGIN
             THROW 50001, N'Phiếu nhập không tồn tại trong hệ thống.', 1;
         END
 
-        -- 2. Kiểm tra an toàn tồn kho trước khi hoàn tác trừ tồn
-        -- Nếu Soluongton hiện tại < SOLUONG đã nhập -> Hàng đã bị xuất bán đi, không được xóa!
-        IF EXISTS (
-            SELECT 1 
-            FROM dbo.CTPN ct
-            INNER JOIN dbo.Vattu vt ON ct.MAVT = vt.MAVT
-            WHERE ct.MAPN = @MAPN AND vt.Soluongton < ct.SOLUONG
-        )
-        BEGIN
-            THROW 50001, N'Không thể xóa phiếu nhập vì hàng đã được xuất kho (tồn kho hiện tại không đủ để hoàn tác).', 1;
-        END
-
-        -- 3. Hoàn tác trừ tồn kho
-        UPDATE dbo.Vattu
-        SET Soluongton = dbo.Vattu.Soluongton - ct.SOLUONG
-        FROM dbo.Vattu
-        INNER JOIN dbo.CTPN ct ON dbo.Vattu.MAVT = ct.MAVT
-        WHERE ct.MAPN = @MAPN;
-
-        -- 4. Xóa chi tiết CTPN
+        -- 2. Xóa chi tiết CTPN (không trừ tồn kho để tránh lệch tồn đang quản lý ở Đơn đặt hàng)
         DELETE FROM dbo.CTPN WHERE MAPN = @MAPN;
 
-        -- 5. Xóa phiếu Master PhieuNhap
+        -- 3. Xóa phiếu Master PhieuNhap
         DELETE FROM dbo.PhieuNhap WHERE MAPN = @MAPN;
 
         COMMIT TRANSACTION;

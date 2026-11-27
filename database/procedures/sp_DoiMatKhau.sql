@@ -23,25 +23,24 @@ BEGIN
     SET NOCOUNT ON;
 
     -- --------------------------------------------------------------------------------
-    -- 1. Kiểm tra Login có tồn tại trong hệ thống
+    -- 1. Kiểm tra Login tồn tại và quyền đổi mật khẩu chính chủ
+    --    Lưu ý: User thuộc Nhanvien không đọc được sys.sql_logins.password_hash
+    --    nên xác minh mật khẩu cũ bằng OLD_PASSWORD trong ALTER LOGIN.
     -- --------------------------------------------------------------------------------
-    DECLARE @PasswordHash VARBINARY(MAX);
+    IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = @Username AND type = 'S')
+        THROW 50001, N'Tài khoản không tồn tại trong hệ thống.', 1;
 
+    DECLARE @PasswordHash VARBINARY(MAX) = NULL;
     SELECT @PasswordHash = password_hash
     FROM sys.sql_logins
     WHERE name = @Username;
 
-    IF @PasswordHash IS NULL
-        THROW 50001, N'Tài khoản không tồn tại trong hệ thống.', 1;
-
-    -- --------------------------------------------------------------------------------
-    -- 2. Xác minh mật khẩu cũ bằng PWDCOMPARE
-    -- --------------------------------------------------------------------------------
-    IF PWDCOMPARE(@OldPassword, @PasswordHash) = 0
+    -- Nếu có quyền đọc password_hash (Admin/securityadmin), kiểm tra trước bằng PWDCOMPARE
+    IF @PasswordHash IS NOT NULL AND PWDCOMPARE(@OldPassword, @PasswordHash) = 0
         THROW 50001, N'Mật khẩu cũ không chính xác.', 1;
 
     -- --------------------------------------------------------------------------------
-    -- 3. Xác định MANV và Role của tài khoản để ghi Hộp Đen
+    -- 2. Xác định MANV và Role của tài khoản để ghi Hộp Đen
     -- --------------------------------------------------------------------------------
     DECLARE @MANV INT = NULL;
     DECLARE @Role NVARCHAR(20) = N'Nhanvien';
@@ -49,34 +48,49 @@ BEGIN
     SELECT 
         @MANV = TRY_CAST(dp.name AS INT)
     FROM sys.database_principals dp
-    INNER JOIN sys.server_principals sp ON dp.sid = sp.sid AND sp.type = 'S'
-    WHERE sp.name = @Username;
+    WHERE dp.sid = SUSER_SID(@Username)
+      AND dp.type = 'S';
 
     IF @MANV IS NULL
     BEGIN
         THROW 50001, N'Không thể xác định mã nhân viên từ định danh tài khoản này.', 1;
     END
 
-    -- Xác định Role
-    SELECT TOP 1 @Role = role_dp.name
-    FROM sys.database_role_members drm
-    INNER JOIN sys.database_principals role_dp ON drm.role_principal_id = role_dp.principal_id
-    INNER JOIN sys.database_principals member_dp ON drm.member_principal_id = member_dp.principal_id
-    WHERE member_dp.name = CAST(@MANV AS NVARCHAR(10))
-      AND role_dp.name IN (N'Admin', N'Nhanvien');
+    -- Xác định Role bằng truy vấn lồng
+    SELECT TOP 1 @Role = name
+    FROM sys.database_principals
+    WHERE type = 'R'
+      AND name IN (N'Admin', N'Nhanvien')
+      AND principal_id IN (
+          SELECT role_principal_id
+          FROM sys.database_role_members
+          WHERE member_principal_id = (
+              SELECT principal_id
+              FROM sys.database_principals
+              WHERE name = CAST(@MANV AS NVARCHAR(10))
+                AND type = 'S'
+          )
+      )
+    ORDER BY CASE WHEN name = N'Admin' THEN 1 ELSE 2 END;
 
     -- --------------------------------------------------------------------------------
-    -- 4. Thực thi đổi mật khẩu qua ALTER LOGIN (Dynamic SQL)
+    -- 3. Thực thi đổi mật khẩu qua ALTER LOGIN ... WITH PASSWORD ... OLD_PASSWORD
+    --    Cho phép chính chủ (kể cả Nhanvien không có securityadmin) tự đổi mật khẩu
+    --    và buộc SQL Server kiểm tra chính xác mật khẩu cũ.
     -- --------------------------------------------------------------------------------
-    DECLARE @SqlCmd NVARCHAR(500);
+    DECLARE @SqlCmd NVARCHAR(1000);
     SET @SqlCmd = N'ALTER LOGIN ' + QUOTENAME(@Username) 
-                + N' WITH PASSWORD = ' + QUOTENAME(@NewPassword, '''') + N';';
+                + N' WITH PASSWORD = ' + QUOTENAME(@NewPassword, '''')
+                + N' OLD_PASSWORD = ' + QUOTENAME(@OldPassword, '''') + N';';
 
     BEGIN TRY
         EXEC sp_executesql @SqlCmd;
     END TRY
     BEGIN CATCH
-        THROW 50001, N'Không thể đổi mật khẩu. Mật khẩu mới có thể không đạt yêu cầu chính sách bảo mật SQL Server.', 1;
+        IF ERROR_NUMBER() = 15151
+            THROW 50001, N'Mật khẩu cũ không chính xác.', 1;
+        ELSE
+            THROW 50001, N'Không thể đổi mật khẩu. Mật khẩu mới có thể không đạt yêu cầu chính sách bảo mật SQL Server.', 1;
     END CATCH
 
     -- --------------------------------------------------------------------------------

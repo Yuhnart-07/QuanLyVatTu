@@ -38,6 +38,25 @@ BEGIN
         FROM dbo.CTDDH ct
         WHERE ct.MasoDDH = @MasoDDH
         GROUP BY ct.MasoDDH
+    ),
+    DaNhapCTE AS (
+        SELECT 
+            pn.MasoDDH,
+            ctpn.MAVT,
+            SUM(ctpn.SOLUONG) AS TongDaNhap
+        FROM dbo.PhieuNhap pn
+        INNER JOIN dbo.CTPN ctpn ON pn.MAPN = ctpn.MAPN
+        WHERE pn.MasoDDH = @MasoDDH
+        GROUP BY pn.MasoDDH, ctpn.MAVT
+    ),
+    ConThieuAgg AS (
+        SELECT 
+            ct.MasoDDH,
+            SUM(CASE WHEN ct.SOLUONG > ISNULL(dn.TongDaNhap, 0) THEN 1 ELSE 0 END) AS SoMatHangConThieu
+        FROM dbo.CTDDH ct
+        LEFT JOIN DaNhapCTE dn ON ct.MasoDDH = dn.MasoDDH AND ct.MAVT = dn.MAVT
+        WHERE ct.MasoDDH = @MasoDDH
+        GROUP BY ct.MasoDDH
     )
     SELECT 
         d.MasoDDH,
@@ -51,10 +70,16 @@ BEGIN
         CASE 
             WHEN EXISTS (SELECT 1 FROM dbo.PhieuNhap pn WHERE pn.MasoDDH = d.MasoDDH) THEN 1 
             ELSE 0 
-        END AS DA_CO_PHIEU_NHAP
+        END AS DA_CO_PHIEU_NHAP,
+        CASE 
+            WHEN NOT EXISTS (SELECT 1 FROM dbo.PhieuNhap pn WHERE pn.MasoDDH = d.MasoDDH) THEN 'CHUA_NHAP'
+            WHEN ISNULL(cta.SoMatHangConThieu, 0) > 0 THEN 'NHAP_MOT_PHAN'
+            ELSE 'DA_NHAP_DU'
+        END AS TRANG_THAI_NHAP
     FROM dbo.DatHang d
     LEFT JOIN dbo.Nhanvien nv ON d.MANV = nv.MANV
     LEFT JOIN DatAgg da ON d.MasoDDH = da.MasoDDH
+    LEFT JOIN ConThieuAgg cta ON d.MasoDDH = cta.MasoDDH
     WHERE d.MasoDDH = @MasoDDH;
 
     -- Recordset 2: Details danh sách vật tư đặt mua (thuần túy CTDDH)

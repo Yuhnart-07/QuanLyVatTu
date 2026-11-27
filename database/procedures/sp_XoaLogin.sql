@@ -75,11 +75,18 @@ BEGIN
         BEGIN
             -- Gỡ User khỏi Role Admin nếu là thành viên
             IF EXISTS (
-                SELECT 1 
-                FROM sys.database_role_members rm
-                JOIN sys.database_principals r ON rm.role_principal_id = r.principal_id
-                JOIN sys.database_principals m ON rm.member_principal_id = m.principal_id
-                WHERE r.name = N'Admin' AND m.name = @DbUserName
+                SELECT 1
+                FROM sys.database_role_members
+                WHERE role_principal_id = (
+                        SELECT principal_id
+                        FROM sys.database_principals
+                        WHERE name = N'Admin' AND type = 'R'
+                    )
+                  AND member_principal_id = (
+                        SELECT principal_id
+                        FROM sys.database_principals
+                        WHERE name = @DbUserName AND type = 'S'
+                    )
             )
             BEGIN
                 SET @SqlCmd = N'ALTER ROLE [Admin] DROP MEMBER ' + QUOTENAME(@DbUserName) + N';';
@@ -88,11 +95,18 @@ BEGIN
 
             -- Gỡ User khỏi Role Nhanvien nếu là thành viên
             IF EXISTS (
-                SELECT 1 
-                FROM sys.database_role_members rm
-                JOIN sys.database_principals r ON rm.role_principal_id = r.principal_id
-                JOIN sys.database_principals m ON rm.member_principal_id = m.principal_id
-                WHERE r.name = N'Nhanvien' AND m.name = @DbUserName
+                SELECT 1
+                FROM sys.database_role_members
+                WHERE role_principal_id = (
+                        SELECT principal_id
+                        FROM sys.database_principals
+                        WHERE name = N'Nhanvien' AND type = 'R'
+                    )
+                  AND member_principal_id = (
+                        SELECT principal_id
+                        FROM sys.database_principals
+                        WHERE name = @DbUserName AND type = 'S'
+                    )
             )
             BEGIN
                 SET @SqlCmd = N'ALTER ROLE [Nhanvien] DROP MEMBER ' + QUOTENAME(@DbUserName) + N';';

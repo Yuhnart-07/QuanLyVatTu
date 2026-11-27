@@ -1,43 +1,66 @@
 // =======================================================
 // server/services/authService.js
-// Nghiệp vụ Xác thực người dùng qua SQL Server Logins
+// Nghiệp vụ Xác thực người dùng qua kết nối SQL Server trực tiếp
 // Tham chiếu: Rule 04 & Rule.md mục 8
 // =======================================================
 
 const authRepository = require('../repositories/authRepository');
+const { setSessionPool } = require('../config/database');
 
 /**
- * Xác thực đăng nhập: gọi Repository → SP sp_XacThucTaiKhoan
- * Nếu SP throw 50001 → lỗi tự bung lên errorMiddleware
- * Nếu repository trả null → ném 401 tại đây
+ * Xác thực đăng nhập và giữ lại Connection Pool của tài khoản để gắn vào session.
  * @param {string} username
  * @param {string} password
- * @returns {Object} { manv, hoTen, username, role }
+ * @returns {Promise<{ user: Object, pool: Object }>}
  */
-exports.authenticate = async (username, password) => {
-  const user = await authRepository.verifyCredentials(username, password);
+exports.authenticateWithPool = async (username, password) => {
+  const { user, pool } = await authRepository.verifyCredentials(username, password);
 
-  // Phòng trường hợp SP chạy thành công nhưng không trả record
-  if (!user) {
+  if (!user || !pool) {
+    if (pool) {
+      await pool.close().catch(() => {});
+    }
     const error = new Error('Không thể xác thực tài khoản. Vui lòng kiểm tra lại.');
     error.status = 401;
     throw error;
   }
 
+  return { user, pool };
+};
+
+/**
+ * Xác thực đăng nhập một lần (tự đóng pool sau khi lấy thông tin — dùng cho script kiểm thử)
+ * @param {string} username
+ * @param {string} password
+ * @returns {Promise<Object>} { manv, hoTen, username, role, mustChangePassword }
+ */
+exports.authenticate = async (username, password) => {
+  const { user, pool } = await exports.authenticateWithPool(username, password);
+  await pool.close().catch(() => {});
   return user;
 };
 
 /**
  * Đổi mật khẩu: gọi Repository → SP sp_DoiMatKhau
- * SP tự kiểm tra mật khẩu cũ bằng PWDCOMPARE và ALTER LOGIN
- * Tự động ghi nhận log TU_DOI_MAT_KHAU vào bảng Hộp Đen Minh Bạch
  * @param {string} username
  * @param {string} oldPassword
  * @param {string} newPassword
- * @returns {boolean}
+ * @returns {Promise<boolean>}
  */
 exports.changePassword = async (username, oldPassword, newPassword) => {
   return await authRepository.changePassword(username, oldPassword, newPassword);
+};
+
+/**
+ * Cập nhật lại Connection Pool của phiên bằng mật khẩu mới sau khi đổi mật mã
+ * @param {string} sessionId
+ * @param {string} username
+ * @param {string} newPassword
+ */
+exports.refreshSessionPool = async (sessionId, username, newPassword) => {
+  if (!sessionId) return;
+  const newPool = await authRepository.createUserPool(username, newPassword);
+  await setSessionPool(sessionId, newPool);
 };
 
 /**

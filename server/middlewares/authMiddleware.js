@@ -1,12 +1,34 @@
 // =======================================================
 // server/middlewares/authMiddleware.js
-// Xác thực trạng thái đăng nhập của người dùng
+// Xác thực trạng thái đăng nhập và gắn Connection Pool của chính user vào request
 // Gán thông tin req.user = { manv, role, username }
 // Tham chiếu: Rule.md mục 6 & 11
 // =======================================================
 
+const { getSessionPool, runWithPool } = require('../config/database');
+
 function authMiddleware(req, res, next) {
+  const isJsonRequest = req.xhr || (req.headers?.accept && req.headers.accept.includes('application/json'));
+
   if (req.session && req.session.user) {
+    const userPool = getSessionPool(req.sessionID);
+
+    // Nếu server vừa khởi động lại hoặc pool của phiên đã đóng -> bắt đăng nhập lại
+    if (!userPool) {
+      if (typeof req.session.destroy === 'function') {
+        req.session.destroy(() => {});
+      }
+      res.locals.currentUser = null;
+      if (isJsonRequest) {
+        return res.status(401).json({
+          success: false,
+          errorCode: 'UNAUTHORIZED',
+          message: 'Phiên kết nối cơ sở dữ liệu đã hết hạn. Vui lòng đăng nhập lại.'
+        });
+      }
+      return res.redirect('/auth/login');
+    }
+
     req.user = req.session.user; // Bắt buộc cho Rule 03: req.user.manv
 
     // =========================================================================
@@ -22,7 +44,7 @@ function authMiddleware(req, res, next) {
                         path.startsWith('/logout');
 
       if (!isAllowed) {
-        if (req.xhr || (req.headers?.accept && req.headers.accept.includes('application/json'))) {
+        if (isJsonRequest) {
           return res.status(403).json({
             success: false,
             errorCode: 'MUST_CHANGE_PASSWORD',
@@ -33,11 +55,12 @@ function authMiddleware(req, res, next) {
       }
     }
 
-    return next();
+    // Chạy toàn bộ phần còn lại của request trong context pool của chính tài khoản đang đăng nhập
+    return runWithPool(userPool, () => next());
   }
 
   // Nếu là gọi API AJAX thì trả mã 401 JSON
-  if (req.xhr || (req.headers?.accept && req.headers.accept.includes('application/json'))) {
+  if (isJsonRequest) {
     return res.status(401).json({
       success: false,
       errorCode: 'UNAUTHORIZED',

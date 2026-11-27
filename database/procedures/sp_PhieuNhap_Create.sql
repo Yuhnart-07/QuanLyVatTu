@@ -4,7 +4,7 @@
 -- Mô tả: Lập phiếu nhập kho Master-Detail (RULE 01 & RULE 02 & RULE 03)
 --         Sử dụng OPENJSON(@ChiTietJSON) và Transaction nguyên tử.
 --         Kiểm soát: Số lượng nhập <= Số lượng đặt còn lại của đơn hàng.
---         Tự động tăng số lượng tồn kho Vattu.Soluongton.
+--         (Tồn kho Vattu.Soluongton được cập nhật tại Đơn đặt hàng theo Hướng 2, không cộng trùng ở Phiếu nhập)
 -- Người phụ trách: Thành viên 2 (Nhập kho)
 -- Tham chiếu: Rule.md mục 10, docs/01-SYSTEM_RULES.md, docs/03-BUSINESS_MODULES.md
 -- ====================================================================================
@@ -126,11 +126,7 @@ BEGIN
         SELECT @MAPN, mavt, soluong, dongia
         FROM #TempDetails;
 
-        -- 9. Tự động CẬP NHẬT TĂNG TỒN KHO Vattu (RULE_RECEIPT_004)
-        UPDATE dbo.Vattu
-        SET Soluongton = dbo.Vattu.Soluongton + t.soluong
-        FROM dbo.Vattu
-        INNER JOIN #TempDetails t ON dbo.Vattu.MAVT = t.mavt;
+        -- Lưu ý (Hướng 2): Tồn kho Vattu.Soluongton đã được cộng khi lập Đơn đặt hàng, không cộng trùng tại Phiếu nhập.
 
         DROP TABLE #TempDetails;
 

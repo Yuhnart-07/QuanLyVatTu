@@ -125,7 +125,7 @@
                 <th class="w-[74px] text-left pl-2.5 pr-1 py-2">Mã Đơn</th>
                 <th class="w-[74px] text-left px-1 py-2">Ngày Lập</th>
                 <th class="text-left px-1.5 py-2">Nhà Cung Cấp</th>
-                <th class="w-[94px] text-center px-1 py-2">Trạng Thái</th>
+                <th class="w-[104px] text-center px-1 py-2">Trạng Thái</th>
                 <th class="w-[88px] text-right pl-1 pr-2.5 py-2">Tổng Tiền</th>
               </tr>
             </thead>
@@ -144,6 +144,7 @@
                     data-hotennv="<%= order.HoTenNV || '' %>"
                     data-tongtien="<%= order.TongTien || 0 %>"
                     data-da-co-phieu-nhap="<%= order.DA_CO_PHIEU_NHAP ? 1 : 0 %>"
+                    data-trang-thai-nhap="<%= order.TRANG_THAI_NHAP || (order.DA_CO_PHIEU_NHAP ? 'DA_NHAP_DU' : 'CHUA_NHAP') %>"
                   >
                     <!-- Mã số DDH -->
                     <td class="pl-2.5 pr-1 py-2 whitespace-nowrap">
@@ -162,15 +163,20 @@
                       </div>
                     </td>
 
-                    <!-- Trạng thái (Nhãn nhỏ kiểu Pill Badge Phương án B - Amber / Blue) -->
+                    <!-- Trạng thái nhập kho (3 mức: Chưa nhập / Nhập một phần / Đã nhập đủ) -->
                     <td class="px-1 py-2 text-center whitespace-nowrap">
-                      <% if (order.DA_CO_PHIEU_NHAP) { %>
+                      <% const _status = order.TRANG_THAI_NHAP || (order.DA_CO_PHIEU_NHAP ? 'DA_NHAP_DU' : 'CHUA_NHAP'); %>
+                      <% if (_status === 'DA_NHAP_DU') { %>
+                        <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          Đã nhập đủ
+                        </span>
+                      <% } else if (_status === 'NHAP_MOT_PHAN') { %>
                         <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                          Đã lập phiếu
+                          Nhập một phần
                         </span>
                       <% } else { %>
                         <span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-[#0088ff] border border-blue-200">
-                          Chưa lập phiếu
+                          Chưa nhập
                         </span>
                       <% } %>
                     </td>

@@ -201,6 +201,7 @@ async function runUpdate() {
 
       -- 2. Cấp quyền cho Roles
       ALTER ROLE db_owner ADD MEMBER [Admin];
+      ALTER ROLE db_owner ADD MEMBER [Nhanvien];
       GRANT EXECUTE TO [Nhanvien];
       GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON SCHEMA::dbo TO [Nhanvien];
 

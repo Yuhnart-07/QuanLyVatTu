@@ -139,6 +139,12 @@ BEGIN
         SELECT @MasoDDH, mavt, soluong, dongia
         FROM #TempCTDDH;
 
+        -- 11. Tự động tăng số lượng tồn kho Vattu khi lưu đơn đặt hàng
+        UPDATE vt
+        SET vt.Soluongton = vt.Soluongton + t.soluong
+        FROM dbo.Vattu vt
+        INNER JOIN #TempCTDDH t ON vt.MAVT = t.mavt;
+
         COMMIT TRANSACTION;
 
         -- Trả về thông tin đơn hàng vừa tạo

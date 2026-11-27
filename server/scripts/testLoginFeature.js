@@ -13,6 +13,7 @@
 require('dotenv').config();
 const { getPool, sql } = require('../config/database');
 const adminService = require('../services/adminService');
+const authService = require('../services/authService');
 const adminRepository = require('../repositories/adminRepository');
 const { validateCreateLogin, validateDeleteLogin } = require('../validators/adminValidator');
 const { requireAdmin } = require('../middlewares/roleMiddleware');
@@ -173,18 +174,15 @@ async function runTests() {
       'Bước 5 chuẩn: Tài khoản Nhân viên TEST_STAFF_NV11 tuyệt đối KHÔNG được cấp [securityadmin]');
 
     // --------------------------------------------------------------------------------
-    // TEST SUITE 4: XÁC THỰC ĐĂNG NHẬP NGAY BẰNG sp_XacThucTaiKhoan
+    // TEST SUITE 4: XÁC THỰC ĐĂNG NHẬP NGAY BẰNG KẾT NỐI TRỰC TIẾP + sp_XacThucTaiKhoan
     // --------------------------------------------------------------------------------
-    console.log('\n👉 [4/6] Kiểm thử Đăng nhập tài khoản vừa tạo qua sp_XacThucTaiKhoan...');
+    console.log('\n👉 [4/6] Kiểm thử Đăng nhập tài khoản vừa tạo bằng kết nối trực tiếp + sp_XacThucTaiKhoan...');
 
-    const authResult = await pool.request()
-      .input('Username', sql.NVarChar(50), 'TEST_ADMIN_NV10')
-      .input('Password', sql.NVarChar(100), 'Password@123')
-      .execute('sp_XacThucTaiKhoan');
+    const authUser = await authService.authenticate('TEST_ADMIN_NV10', 'Password@123');
 
-    assert(authResult.recordset && authResult.recordset.length > 0 && authResult.recordset[0].manv === 10,
+    assert(authUser && authUser.manv === 10,
       'Tài khoản mới tạo TEST_ADMIN_NV10 đăng nhập thành công, trích xuất chính xác MANV = 10');
-    assert(authResult.recordset[0].role === 'Admin',
+    assert(authUser && authUser.role === 'Admin',
       'Phiên làm việc xác nhận đúng vai trò Admin');
 
     // --------------------------------------------------------------------------------

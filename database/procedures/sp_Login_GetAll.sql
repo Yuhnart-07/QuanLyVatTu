@@ -31,20 +31,25 @@ BEGIN
             ELSE 0 
         END AS HasLogin,
         sp.name AS Username,
-        role_dp.name AS Role
+        role_info.name AS Role
     FROM dbo.Nhanvien nv
     -- Liên kết sang Database Principals trong CSDL QLVT:
     -- Tên Database User bắt buộc là chuỗi MÃ NHÂN VIÊN (MANV) dạng số nguyên
     LEFT JOIN sys.database_principals dp 
-        ON TRY_CAST(dp.name AS INT) = nv.MANV
+        ON TRY_CAST(dp.name AS INT) = nv.MANV AND dp.type = 'S'
     -- Liên kết sang Server Principals để lấy Server Login thông qua SID bảo mật
     LEFT JOIN sys.server_principals sp 
         ON dp.sid = sp.sid AND sp.type = 'S'
-    -- Xác định thành viên trong Role Admin hoặc Nhanvien
-    LEFT JOIN sys.database_role_members drm 
-        ON dp.principal_id = drm.member_principal_id
-    LEFT JOIN sys.database_principals role_dp 
-        ON drm.role_principal_id = role_dp.principal_id AND role_dp.name IN (N'Admin', N'Nhanvien')
+    -- Xác định thành viên trong Role Admin hoặc Nhanvien (OUTER APPLY tránh nhân bản dòng khi thuộc cả db_owner)
+    OUTER APPLY (
+        SELECT TOP 1 role_dp.name
+        FROM sys.database_role_members drm
+        INNER JOIN sys.database_principals role_dp 
+            ON drm.role_principal_id = role_dp.principal_id
+        WHERE drm.member_principal_id = dp.principal_id
+          AND role_dp.name IN (N'Admin', N'Nhanvien')
+        ORDER BY CASE WHEN role_dp.name = N'Admin' THEN 1 ELSE 2 END
+    ) role_info
     ORDER BY nv.MANV ASC;
 END;
 GO
