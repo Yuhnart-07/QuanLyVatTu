@@ -1,7 +1,9 @@
 -- ====================================================================================
 -- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
 -- File: sp_DatHang_Delete.sql
--- Mô tả: Xóa đơn đặt hàng và toàn bộ chi tiết liên quan (có kiểm tra ràng buộc nhập kho)
+-- Mô tả: Xóa đơn đặt hàng và toàn bộ chi tiết liên quan (có kiểm tra ràng buộc nhập kho).
+--         Tối ưu: Đọc CTDDH đúng 1 lần vào biến bảng @OldCT theo PK_CTDDH,
+--         dùng Index Hint PK_DatHang, PK_CTDDH, PK_Vattu.
 -- Tham chiếu: De.md Mục II.1.3, Rule.md mục 10, PhanTichNghiepVu.md BR11
 -- Ràng buộc: Không được xóa đơn đặt hàng nếu đã phát sinh phiếu nhập kho trong PhieuNhap
 -- ====================================================================================
@@ -29,43 +31,48 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        -- 1. Kiểm tra tồn tại đơn đặt hàng
-        IF NOT EXISTS (SELECT 1 FROM dbo.DatHang WHERE MasoDDH = @MasoDDH)
-        BEGIN
+        -- 1. Kiểm tra tồn tại đơn đặt hàng theo PK_DatHang
+        IF NOT EXISTS (SELECT 1 FROM dbo.DatHang WITH (INDEX = PK_DatHang) WHERE MasoDDH = @MasoDDH)
             THROW 50001, N'Đơn đặt hàng không tồn tại trong hệ thống.', 1;
-        END
 
         -- 2. Kiểm tra ràng buộc phiếu nhập (BR11): Đã có phiếu nhập thì CẤM XÓA
         IF EXISTS (SELECT 1 FROM dbo.PhieuNhap WHERE MasoDDH = @MasoDDH)
-        BEGIN
             THROW 50001, N'Không thể xóa đơn đặt hàng này vì đã phát sinh phiếu nhập kho.', 1;
-        END
 
-        -- 3. Kiểm tra an toàn tồn kho trước khi hoàn tác trừ tồn
+        -- 3. Chọn/chiếu trước chi tiết cũ đúng 1 lần theo PK_CTDDH để check âm kho & hoàn tác tồn
+        DECLARE @OldCT TABLE (
+            MAVT    NCHAR(4) NOT NULL PRIMARY KEY,
+            SOLUONG INT      NOT NULL
+        );
+
+        INSERT INTO @OldCT (MAVT, SOLUONG)
+        SELECT MAVT, SOLUONG
+        FROM dbo.CTDDH WITH (INDEX = PK_CTDDH)
+        WHERE MasoDDH = @MasoDDH;
+
+        -- 4. Kiểm tra an toàn tồn kho trước khi hoàn tác trừ tồn (dùng PK_Vattu)
         IF EXISTS (
             SELECT 1
-            FROM dbo.CTDDH ct
-            INNER JOIN dbo.Vattu vt ON ct.MAVT = vt.MAVT
-            WHERE ct.MasoDDH = @MasoDDH AND vt.Soluongton < ct.SOLUONG
+            FROM @OldCT o
+            INNER JOIN dbo.Vattu vt WITH (INDEX = PK_Vattu) ON vt.MAVT = o.MAVT
+            WHERE vt.Soluongton < o.SOLUONG
         )
-        BEGIN
             THROW 50001, N'Không thể xóa đơn đặt hàng vì số lượng tồn kho hiện tại không đủ để hoàn tác.', 1;
-        END
 
-        -- 4. Hoàn tác trừ số lượng tồn kho Vattu
+        -- 5. Hoàn tác trừ số lượng tồn kho Vattu theo PK_Vattu
         UPDATE vt
-        SET vt.Soluongton = vt.Soluongton - ct.SOLUONG
-        FROM dbo.Vattu vt
-        INNER JOIN dbo.CTDDH ct ON vt.MAVT = ct.MAVT
+        SET vt.Soluongton = vt.Soluongton - o.SOLUONG
+        FROM dbo.Vattu vt WITH (INDEX = PK_Vattu)
+        INNER JOIN @OldCT o ON vt.MAVT = o.MAVT;
+
+        -- 6. Xóa chi tiết (PK_CTDDH) và chứng từ cha (PK_DatHang)
+        DELETE ct
+        FROM dbo.CTDDH ct WITH (INDEX = PK_CTDDH)
         WHERE ct.MasoDDH = @MasoDDH;
 
-        -- 5. Xóa các dòng chi tiết trong bảng con CTDDH
-        DELETE FROM dbo.CTDDH 
-        WHERE MasoDDH = @MasoDDH;
-
-        -- 6. Xóa chứng từ cha trong bảng Master DatHang
-        DELETE FROM dbo.DatHang 
-        WHERE MasoDDH = @MasoDDH;
+        DELETE d
+        FROM dbo.DatHang d WITH (INDEX = PK_DatHang)
+        WHERE d.MasoDDH = @MasoDDH;
 
         COMMIT TRANSACTION;
 

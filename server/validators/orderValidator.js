@@ -124,7 +124,15 @@ function validateUpdate(req, res, next) {
     });
   }
 
-  req.body.nhaCC = nhaCC.trim();
+  const cleanNhaCC = nhaCC.trim();
+  if (cleanNhaCC.length > 100) {
+    return res.status(400).json({
+      success: false,
+      errorCode: 'INVALID_NHACC',
+      message: 'Tên nhà cung cấp không được vượt quá 100 ký tự.'
+    });
+  }
+  req.body.nhaCC = cleanNhaCC;
 
   if (details !== undefined && details !== null) {
     if (!Array.isArray(details) || details.length === 0) {

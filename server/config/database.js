@@ -1,7 +1,6 @@
 // =======================================================
 // server/config/database.js
 // Quản lý kết nối SQL Server động theo đúng tài khoản người dùng đăng nhập
-// Tuyệt đối không dùng tài khoản sa hay 1 tài khoản cố định cho web app
 // =======================================================
 
 const { AsyncLocalStorage } = require('node:async_hooks');
