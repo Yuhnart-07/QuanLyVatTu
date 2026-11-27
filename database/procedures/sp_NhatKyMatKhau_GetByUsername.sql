@@ -1,8 +1,9 @@
 -- ====================================================================================
 -- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
 -- File: sp_NhatKyMatKhau_GetByUsername.sql
--- Mô tả: Truy vấn toàn bộ nhật ký biến động mật khẩu (Hộp Đen Minh Bạch) của tài khoản
---         đang đăng nhập, phục vụ hiển thị Timeline chỉ đọc tại Form 3.3 (frmDoiPass).
+-- Mô tả: Truy vấn toàn bộ nhật ký biến động mật khẩu (Hộp Đen Minh Bạch) của tài khoản.
+--         Tối ưu: Chọn/chiếu trước trên NhatKyMatKhau (WITH INDEX = IX_NhatKyMatKhau_Username_ID)
+--         và Nhanvien (WITH INDEX = PK_Nhanvien) trước khi JOIN.
 -- ====================================================================================
 
 USE QLVT;
@@ -18,7 +19,25 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT 
+    ;WITH NK_Filtered AS (
+        SELECT
+            ID,
+            MANV,
+            Username,
+            LoaiThaoTac,
+            NguoiThucHien_MANV,
+            NguoiThucHien_Username,
+            VaiTroNguoiThucHien,
+            NgayThucHien,
+            GhiChu
+        FROM dbo.NhatKyMatKhau WITH (INDEX = IX_NhatKyMatKhau_Username_ID)
+        WHERE Username = @Username
+    ),
+    NV_Proj AS (
+        SELECT MANV, HO, TEN
+        FROM dbo.Nhanvien WITH (INDEX = PK_Nhanvien)
+    )
+    SELECT
         nk.ID,
         nk.MANV,
         nk.Username,
@@ -29,9 +48,8 @@ BEGIN
         nk.VaiTroNguoiThucHien,
         CONVERT(VARCHAR(19), nk.NgayThucHien, 120) AS NgayThucHien,
         nk.GhiChu
-    FROM dbo.NhatKyMatKhau nk
-    LEFT JOIN dbo.NhanVien nv ON nk.NguoiThucHien_MANV = nv.MANV
-    WHERE nk.Username = @Username
+    FROM NK_Filtered nk
+    LEFT JOIN NV_Proj nv ON nk.NguoiThucHien_MANV = nv.MANV
     ORDER BY nk.ID DESC;
 END;
 GO

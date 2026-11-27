@@ -13,7 +13,7 @@
 // ====================================================================================
 
 require('dotenv').config();
-const { getPool, sql } = require('../config/database');
+const { getPool, setSessionPool, closeSessionPool, sql } = require('../config/database');
 const authService = require('../services/authService');
 const authRepository = require('../repositories/authRepository');
 const adminService = require('../services/adminService');
@@ -188,8 +188,12 @@ async function runTests() {
       'sp_XacThucTaiKhoan kích hoạt cờ mustChangePassword = 1 sau khi Admin vừa reset mật khẩu');
 
     // 5.2: Middleware authMiddleware chặn truy cập các trang nghiệp vụ khi mustChangePassword = true
+    const testSessionId = 'test-force-change-session';
+    await setSessionPool(testSessionId, { connected: true, close: async () => {} });
+
     let redirectUrl = null;
     const mockReq = {
+      sessionID: testSessionId,
       session: {
         user: { ...userWithMustChange, mustChangePassword: true }
       },
@@ -209,6 +213,7 @@ async function runTests() {
     // 5.3: authMiddleware cho phép truy cập trang /auth/change-password để đổi mật mã
     let allowChangePass = false;
     const mockReqAllowed = {
+      sessionID: testSessionId,
       session: {
         user: { ...userWithMustChange, mustChangePassword: true }
       },
@@ -230,6 +235,7 @@ async function runTests() {
     // 5.6: Middleware cho phép truy cập lại các trang nghiệp vụ bình thường
     let allowNormal = false;
     const mockReqNormal = {
+      sessionID: testSessionId,
       session: {
         user: { ...userUnlocked, mustChangePassword: false }
       },
@@ -239,6 +245,7 @@ async function runTests() {
     };
     authMiddleware(mockReqNormal, {}, () => { allowNormal = true; });
     assert(allowNormal, 'authMiddleware MỞ KHÓA: Cho phép nhân viên truy cập lại hệ thống bình thường');
+    await closeSessionPool(testSessionId);
 
     // --------------------------------------------------------------------------------
     // TEST SUITE 6: DỌN DẸP & KHÔI PHỤC DỮ LIỆU BAN ĐẦU (TEARDOWN)

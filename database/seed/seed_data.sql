@@ -117,11 +117,14 @@ INSERT INTO dbo.Vattu (MAVT, TENVT, DVT, Soluongton) VALUES
 (N'VT29', N'Thiết bị đóng cắt CB Pana',N'Cái',  95),
 (N'VT30', N'Thép cây phi 18 Việt Nhật',N'Cây',  160);
 
--- 3. DatHang (3 đơn đặt hàng)
+-- 3. DatHang (6 đơn đặt hàng)
 INSERT INTO dbo.DatHang (MasoDDH, NGAY, NhaCC, MANV) VALUES
 (N'DDH00001', '2024-01-15', N'Công ty TNHH Vật liệu Sài Gòn',  1),
 (N'DDH00002', '2024-02-20', N'Đại lý Thép Miền Nam',            5),
-(N'DDH00003', '2024-03-10', N'Công ty CP Gạch Ngói Đồng Nai',   1);
+(N'DDH00003', '2024-03-10', N'Công ty CP Gạch Ngói Đồng Nai',   1),
+(N'DDH00005', '2026-11-13', N'Công ty Cổ phần Thép Hòa Phát',   1),
+(N'DDH00006', '2026-11-15', N'Công ty TNHH Thép Việt Nam',      1),
+(N'DDH00007', '2026-11-16', N'Công ty CP Gạch Ngói Đồng Nai',   1);
 
 -- 4. CTDDH (Chi tiết đơn đặt hàng)
 INSERT INTO dbo.CTDDH (MasoDDH, MAVT, SOLUONG, DONGIA) VALUES
@@ -130,7 +133,10 @@ INSERT INTO dbo.CTDDH (MasoDDH, MAVT, SOLUONG, DONGIA) VALUES
 (N'DDH00002', N'VT02', 300,  16000),
 (N'DDH00002', N'VT05', 15,   350000),
 (N'DDH00003', N'VT03', 2000, 1300),
-(N'DDH00003', N'VT06', 30,   480000);
+(N'DDH00003', N'VT06', 30,   480000),
+(N'DDH00005', N'VT17', 1,    7777),
+(N'DDH00006', N'VT17', 16,   161000),
+(N'DDH00007', N'VT01', 10,   50000);
 
 -- 5. PhieuNhap (3 phiếu nhập kho)
 INSERT INTO dbo.PhieuNhap (MAPN, NGAY, MasoDDH, MANV) VALUES

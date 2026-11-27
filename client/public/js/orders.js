@@ -85,7 +85,8 @@ function initOrderData() {
         MANV: parseInt(row.getAttribute('data-manv'), 10) || 0,
         HoTenNV: (row.getAttribute('data-hotennv') || '').trim(),
         TongTien: parseFloat(row.getAttribute('data-tongtien')) || 0,
-        DA_CO_PHIEU_NHAP: parseInt(row.getAttribute('data-da-co-phieu-nhap'), 10) === 1
+        DA_CO_PHIEU_NHAP: parseInt(row.getAttribute('data-da-co-phieu-nhap'), 10) === 1,
+        TRANG_THAI_NHAP: row.getAttribute('data-trang-thai-nhap') || (parseInt(row.getAttribute('data-da-co-phieu-nhap'), 10) === 1 ? 'DA_NHAP_DU' : 'CHUA_NHAP')
       });
     });
   }
@@ -183,6 +184,36 @@ function getDateSearchTerms(dateVal) {
 }
 
 /**
+ * Ánh xạ mã trạng thái nhập kho của đơn đặt hàng sang nhãn & style hiển thị
+ */
+function getOrderStatusMeta(order) {
+  const status = (order && order.TRANG_THAI_NHAP)
+    ? order.TRANG_THAI_NHAP
+    : (order && order.DA_CO_PHIEU_NHAP ? 'DA_NHAP_DU' : 'CHUA_NHAP');
+
+  switch (status) {
+    case 'DA_NHAP_DU':
+      return {
+        code: 'DA_NHAP_DU',
+        label: 'Đã nhập đủ',
+        badgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+      };
+    case 'NHAP_MOT_PHAN':
+      return {
+        code: 'NHAP_MOT_PHAN',
+        label: 'Nhập một phần',
+        badgeClass: 'bg-amber-50 text-amber-700 border border-amber-200'
+      };
+    default:
+      return {
+        code: 'CHUA_NHAP',
+        label: 'Chưa nhập',
+        badgeClass: 'bg-blue-50 text-[#0088ff] border border-blue-200'
+      };
+  }
+}
+
+/**
  * Xử lý tìm kiếm thời gian thực (hỗ trợ tiếng Việt không dấu & ngày lập qua matchSearchTerms)
  */
 function handleOrderSearch(e) {
@@ -201,11 +232,13 @@ function handleOrderSearch(e) {
   } else {
     filteredOrders = currentOrders.filter(order => {
       const dateTerms = getDateSearchTerms(order.NGAY);
+      const statusMeta = getOrderStatusMeta(order);
       const source = [
         order.MasoDDH,
         order.NhaCC,
         order.HoTenNV,
         order.MANV,
+        statusMeta.label,
         ...dateTerms
       ];
       return matchSearchTerms(source, query);
@@ -254,10 +287,9 @@ function renderPaginatedTable() {
     const tongTienStr = formatCurrency(order.TongTien || 0);
     const isSelected = (selectedOrderCode && selectedOrderCode === order.MasoDDH);
 
-    // Nhãn Trạng Thái mini Phương án B (chuẩn theo ảnh mẫu của người dùng)
-    const statusHtml = order.DA_CO_PHIEU_NHAP
-      ? `<span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">Đã lập phiếu</span>`
-      : `<span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-[#0088ff] border border-blue-200">Chưa lập phiếu</span>`;
+    // Nhãn Trạng Thái nhập kho (3 mức: Chưa nhập / Nhập một phần / Đã nhập đủ)
+    const statusMeta = getOrderStatusMeta(order);
+    const statusHtml = `<span class="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full ${statusMeta.badgeClass}">${statusMeta.label}</span>`;
 
     html += `
       <tr 
@@ -525,12 +557,19 @@ async function selectOrderRow(masoDDH) {
 
     if (badgeEl) {
       if (isLocked) {
-        badgeEl.className = 'text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 cursor-not-allowed select-none';
-        badgeEl.innerText = '🔒 Khóa sửa (Đã lập phiếu nhập)';
-        badgeEl.title = 'Đơn đặt hàng này đã phát sinh phiếu nhập kho, không được phép chỉnh sửa để bảo toàn dữ liệu liên kết.';
+        const statusMeta = getOrderStatusMeta(order);
+        if (statusMeta.code === 'NHAP_MOT_PHAN') {
+          badgeEl.className = 'text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 cursor-not-allowed select-none';
+          badgeEl.innerText = '🔒 Khóa sửa (Nhập một phần)';
+          badgeEl.title = 'Đơn đặt hàng này đã phát sinh phiếu nhập kho (vẫn còn vật tư chưa nhập đủ), không được phép chỉnh sửa hoặc xóa đơn để bảo toàn dữ liệu liên kết.';
+        } else {
+          badgeEl.className = 'text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-not-allowed select-none';
+          badgeEl.innerText = '🔒 Khóa sửa (Đã nhập đủ)';
+          badgeEl.title = 'Đơn đặt hàng này đã nhập đủ toàn bộ vật tư theo phiếu nhập kho, không được phép chỉnh sửa hoặc xóa đơn.';
+        }
       } else {
         badgeEl.className = 'text-[10.5px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-[#0088ff] border border-blue-200';
-        badgeEl.innerText = 'Chỉnh sửa';
+        badgeEl.innerText = 'Chỉnh sửa (Chưa nhập)';
         badgeEl.removeAttribute('title');
       }
     }

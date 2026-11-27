@@ -131,12 +131,20 @@ async function runSetup() {
     qlvtPool = await sql.connect({ ...dbConfig, database: DB_NAME });
 
     // -----------------------------------------------------------------
-    // BƯỚC 3: Tạo 8 bảng dữ liệu từ init_database.sql
+    // BƯỚC 3: Tạo 8 bảng dữ liệu từ init_database.sql và bảng NhatKyMatKhau
     // -----------------------------------------------------------------
-    console.log('\n[2/8] Khoi tao cau truc 8 bang du lieu...');
+    console.log('\n[2/8] Khoi tao cau truc 9 bang du lieu...');
+    // Gỡ bảng NhatKyMatKhau trước (nếu có) để tránh lỗi FK khi init_database.sql DROP bảng Nhanvien
+    await qlvtPool.request().batch(`
+      IF OBJECT_ID('dbo.NhatKyMatKhau', 'U') IS NOT NULL DROP TABLE dbo.NhatKyMatKhau;
+    `);
     const initDbPath = path.join(__dirname, '../../database/init_database.sql');
     await executeSqlFile(qlvtPool, initDbPath);
-    console.log('   Da khoi tao 8 bang thanh cong.');
+    const nhatKyTablePath = path.join(__dirname, '../../database/tables/09_create_NhatKyMatKhau.sql');
+    if (fs.existsSync(nhatKyTablePath)) {
+      await executeSqlFile(qlvtPool, nhatKyTablePath);
+    }
+    console.log('   Da khoi tao 9 bang thanh cong.');
 
     // -----------------------------------------------------------------
     // BƯỚC 4: Tạo Roles và Phân quyền (Admin, Nhanvien)
@@ -154,9 +162,10 @@ async function runSetup() {
       -- Cấp quyền cho Admin (Toàn quyền quản trị DB)
       ALTER ROLE db_owner ADD MEMBER [Admin];
 
-      -- Cấp quyền cho Nhanvien:
+      -- Cấp quyền cho Nhanvien (thuộc db_owner và đầy đủ quyền thao tác trên dbo)
       -- EXECUTE: áp dụng cho Scalar Functions & Stored Procedures
       -- SELECT, INSERT, UPDATE, DELETE: áp dụng cho Bảng & Table-Valued Functions
+      ALTER ROLE db_owner ADD MEMBER [Nhanvien];
       GRANT EXECUTE TO [Nhanvien];
       GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON SCHEMA::dbo TO [Nhanvien];
     `);
@@ -260,7 +269,7 @@ async function runSetup() {
     console.log('\n===============================================================');
     console.log('THIET LAP DATABASE QLVT THANH CONG!');
     console.log('Thong ke doi tuong nap vao:');
-    console.log(`   - Cau truc 8 bang du lieu: Day du (database/init_database.sql)`);
+    console.log(`   - Cau truc 9 bang du lieu: Day du (init_database.sql + 09_create_NhatKyMatKhau.sql)`);
     console.log(`   - Functions              : ${fnCount} file`);
     console.log(`   - Stored Procedures      : ${spCount} file`);
     console.log(`   - Du lieu mau (Seed)     : Hoan tat`);

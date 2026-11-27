@@ -2,8 +2,7 @@
 -- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
 -- File: sp_Admin_ResetPassword.sql
 -- Mô tả: Quản trị viên (Admin) đặt lại mật mã cho nhân viên tại Mục 3.1 (/admin/logins).
---         Bắt buộc ghi nhận cả Mã NV của nhân viên được đổi và Mã NV của Admin thực hiện.
---         Tự động ghi vết vào bảng Hộp Đen Minh Bạch (NhatKyMatKhau) với loại ADMIN_RESET.
+--         Tối ưu: Dùng Index PK_Nhanvien, SARGable dp.name = @DbUserName và chọn trước kết sau.
 -- ====================================================================================
 
 USE QLVT;
@@ -22,28 +21,33 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1. Kiểm tra nhân viên có tồn tại trong bảng Nhanvien
-    IF NOT EXISTS (SELECT 1 FROM dbo.Nhanvien WHERE MANV = @TargetMANV)
-    BEGIN
+    -- 1. Kiểm tra nhân viên tồn tại (dùng PK_Nhanvien)
+    IF NOT EXISTS (SELECT 1 FROM dbo.Nhanvien WITH (INDEX = PK_Nhanvien) WHERE MANV = @TargetMANV)
         THROW 50001, N'Mã nhân viên không tồn tại trong hệ thống.', 1;
-    END
 
-    -- 2. Tìm tên Login SQL Server tương ứng với nhân viên
+    -- 2. Chọn lọc Database User trước theo tên MANV (SARGable) rồi kết nối lấy Server Login
+    DECLARE @DbUserName NVARCHAR(20) = CAST(@TargetMANV AS NVARCHAR(10));
     DECLARE @TargetUsername NVARCHAR(50) = NULL;
 
     SELECT @TargetUsername = sp.name
-    FROM sys.database_principals dp
-    INNER JOIN sys.server_principals sp ON dp.sid = sp.sid AND sp.type = 'S'
-    WHERE TRY_CAST(dp.name AS INT) = @TargetMANV;
+    FROM (
+        SELECT sid
+        FROM sys.database_principals
+        WHERE name = @DbUserName
+          AND type = 'S'
+    ) dp
+    INNER JOIN (
+        SELECT sid, name
+        FROM sys.server_principals
+        WHERE type = 'S'
+    ) sp ON dp.sid = sp.sid;
 
     IF @TargetUsername IS NULL
-    BEGIN
         THROW 50001, N'Nhân viên này chưa được cấp tài khoản đăng nhập trên hệ thống.', 1;
-    END
 
     -- 3. Thực thi đổi mật khẩu qua ALTER LOGIN
     DECLARE @SqlCmd NVARCHAR(500);
-    SET @SqlCmd = N'ALTER LOGIN ' + QUOTENAME(@TargetUsername) 
+    SET @SqlCmd = N'ALTER LOGIN ' + QUOTENAME(@TargetUsername)
                 + N' WITH PASSWORD = ' + QUOTENAME(@NewPassword, '''') + N';';
 
     BEGIN TRY
