@@ -84,24 +84,24 @@ async function executeSqlDirectory(pool, relativeDir, objectType) {
     .sort();
 
   if (files.length === 0) {
-    console.log(`   ℹ️ Thư mục [${relativeDir}] hiện chưa có file .sql nào (sẵn sàng khi thêm mới).`);
+    console.log(`   Thu muc [${relativeDir}] hien chua co file .sql nao (san sang khi them moi).`);
     return 0;
   }
 
   for (const file of files) {
     const filePath = path.join(dirPath, file);
     await executeSqlFile(pool, filePath);
-    console.log(`   ⚡ Đã nạp ${objectType}: [${file}]`);
+    console.log(`   Da nap ${objectType}: [${file}]`);
   }
 
-  console.log(`   ✅ Đã nạp thành công ${files.length} ${objectType}(s).`);
+  console.log(`   Da nap thanh cong ${files.length} ${objectType}(s).`);
   return files.length;
 }
 
 async function runSetup() {
   console.log('===============================================================');
-  console.log('🚀 [QLVT] BẮT ĐẦU QUY TRÌNH THIẾT LẬP DATABASE TỰ ĐỘNG');
-  console.log(`📌 Server: ${dbConfig.server}:${dbConfig.port} | Database: ${DB_NAME}`);
+  console.log('[QLVT] BAT DAU QUY TRINH THIET LAP DATABASE TU DONG');
+  console.log(`Server: ${dbConfig.server}:${dbConfig.port} | Database: ${DB_NAME}`);
   console.log('===============================================================\n');
 
   let masterPool = null;
@@ -111,7 +111,7 @@ async function runSetup() {
     // -----------------------------------------------------------------
     // BƯỚC 1: Kết nối 'master' để đảm bảo Database QLVT đã tồn tại
     // -----------------------------------------------------------------
-    console.log(`👉 [1/8] Kiểm tra & khởi tạo CSDL [${DB_NAME}]...`);
+    console.log(`[1/8] Kiem tra & khoi tao CSDL [${DB_NAME}]...`);
     masterPool = await sql.connect({ ...dbConfig, database: 'master' });
     
     await masterPool.request().batch(`
@@ -121,7 +121,7 @@ async function runSetup() {
         PRINT N'>>> Đã tạo CSDL ${DB_NAME}.';
       END
     `);
-    console.log(`   ✅ CSDL [${DB_NAME}] đã sẵn sàng.`);
+    console.log(`   CSDL [${DB_NAME}] da san sang.`);
     await masterPool.close();
     masterPool = null;
 
@@ -133,15 +133,15 @@ async function runSetup() {
     // -----------------------------------------------------------------
     // BƯỚC 3: Tạo 8 bảng dữ liệu từ init_database.sql
     // -----------------------------------------------------------------
-    console.log('\n👉 [2/8] Khởi tạo cấu trúc 8 bảng dữ liệu...');
+    console.log('\n[2/8] Khoi tao cau truc 8 bang du lieu...');
     const initDbPath = path.join(__dirname, '../../database/init_database.sql');
     await executeSqlFile(qlvtPool, initDbPath);
-    console.log('   ✅ Đã khởi tạo 8 bảng thành công.');
+    console.log('   Da khoi tao 8 bang thanh cong.');
 
     // -----------------------------------------------------------------
     // BƯỚC 4: Tạo Roles và Phân quyền (Admin, Nhanvien)
     // -----------------------------------------------------------------
-    console.log('\n👉 [3/8] Thiết lập Database Roles (Admin, Nhanvien) & Phân quyền...');
+    console.log('\n[3/8] Thiet lap Database Roles (Admin, Nhanvien) & Phan quyen...');
     await qlvtPool.request().batch(`
       -- Tạo Role Admin nếu chưa có
       IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'Admin' AND type = 'R')
@@ -160,42 +160,63 @@ async function runSetup() {
       GRANT EXECUTE TO [Nhanvien];
       GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON SCHEMA::dbo TO [Nhanvien];
     `);
-    console.log('   ✅ Thiết lập Roles & Phân quyền hoàn tất.');
+    console.log('   Thiet lap Roles & Phan quyen hoan tat.');
 
     // -----------------------------------------------------------------
     // BƯỚC 5: Tự động quét và nạp toàn bộ Functions (database/functions/)
     // -----------------------------------------------------------------
-    console.log('\n👉 [4/8] Quét và nạp toàn bộ Functions (Hàm người dùng)...');
+    console.log('\n[4/8] Quet va nap toan bo Functions (Ham nguoi dung)...');
     const fnCount = await executeSqlDirectory(qlvtPool, 'database/functions', 'FUNCTION');
 
     // -----------------------------------------------------------------
     // BƯỚC 6: Tự động quét và nạp toàn bộ Stored Procedures (database/procedures/)
     // -----------------------------------------------------------------
-    console.log('\n👉 [5/8] Quét và nạp toàn bộ Stored Procedures (Thủ tục lưu trữ)...');
+    console.log('\n[5/8] Quet va nap toan bo Stored Procedures (Thu tuc luu trut)...');
     const spCount = await executeSqlDirectory(qlvtPool, 'database/procedures', 'PROCEDURE');
 
     // -----------------------------------------------------------------
     // BƯỚC 7: Nạp dữ liệu mẫu kiểm thử (Seed Data)
     // (Được nạp TRƯỚC Triggers để tránh trigger tính tồn kho làm lệch số liệu ban đầu)
     // -----------------------------------------------------------------
-    console.log('\n👉 [6/8] Nạp dữ liệu mẫu kiểm thử (Seed Data)...');
+    console.log('\n[6/8] Nap du lieu mau kiem thu (Seed Data)...');
     const seedPath = path.join(__dirname, '../../database/seed/seed_data.sql');
     await executeSqlFile(qlvtPool, seedPath);
-    console.log('   ✅ Đã nạp Seed Data cho cả 8 bảng thành công.');
+    console.log('   Da nap Seed Data cho ca 8 bang thanh cong.');
 
     // -----------------------------------------------------------------
     // BƯỚC 8: Tự động quét và nạp toàn bộ Triggers (database/triggers/)
     // (Được nạp SAU Seed Data để bảo vệ số lượng tồn kho ban đầu)
     // -----------------------------------------------------------------
-    console.log('\n👉 [7/8] Quét và nạp toàn bộ Triggers (Bộ kích hoạt)...');
+    console.log('\n[7/8] Quet va nap toan bo Triggers (Bo kich hoat)...');
     const trCount = await executeSqlDirectory(qlvtPool, 'database/triggers', 'TRIGGER');
 
     // -----------------------------------------------------------------
     // BƯỚC 9: Tạo các SQL Server Logins & Users mẫu phục vụ kiểm thử
     // -----------------------------------------------------------------
-    console.log('\n👉 [8/8] Tạo tài khoản SQL Server Logins kiểm thử (NV_1, NV_2)...');
+    console.log('\n[8/8] Tao tai khoan SQL Server Logins kiem thu (NV_1, NV_2)...');
     await qlvtPool.request().batch(`
-      -- 1. Tài khoản Quản trị: NV_1 (MANV = 1, Role: Admin)
+      -- 1. Dọn dẹp các tài khoản thừa hoặc user cũ dạng NV_1, NV_2
+      IF EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'NV_1')
+      BEGIN
+        ALTER ROLE [Admin] DROP MEMBER [NV_1];
+        DROP USER [NV_1];
+      END
+      IF EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'admin')
+      BEGIN
+        DROP LOGIN [admin];
+      END
+
+      IF EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'NV_2')
+      BEGIN
+        ALTER ROLE [Nhanvien] DROP MEMBER [NV_2];
+        DROP USER [NV_2];
+      END
+      IF EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'nhanvien')
+      BEGIN
+        DROP LOGIN [nhanvien];
+      END
+
+      -- 2. Chuẩn hóa tài khoản Quản trị: Login = 'NV_1' (MANV = 1, Database User BẮT BUỘC là Mã NV: [1], Role: Admin)
       IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'NV_1')
       BEGIN
         CREATE LOGIN [NV_1] WITH PASSWORD = N'123456', CHECK_POLICY = OFF;
@@ -205,13 +226,18 @@ async function runSetup() {
         ALTER LOGIN [NV_1] WITH PASSWORD = N'123456';
       END
 
-      IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'NV_1')
+      IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'1')
       BEGIN
-        CREATE USER [NV_1] FOR LOGIN [NV_1];
+        CREATE USER [1] FOR LOGIN [NV_1];
       END
-      ALTER ROLE [Admin] ADD MEMBER [NV_1];
+      ALTER ROLE [Admin] ADD MEMBER [1];
 
-      -- 2. Tài khoản Nhân viên: NV_2 (MANV = 2, Role: Nhanvien)
+      IF IS_SRVROLEMEMBER('securityadmin', 'NV_1') = 0
+      BEGIN
+        ALTER SERVER ROLE [securityadmin] ADD MEMBER [NV_1];
+      END
+
+      -- 3. Chuẩn hóa tài khoản Nhân viên: Login = 'NV_2' (MANV = 2, Database User BẮT BUỘC là Mã NV: [2], Role: Nhanvien)
       IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'NV_2')
       BEGIN
         CREATE LOGIN [NV_2] WITH PASSWORD = N'123456', CHECK_POLICY = OFF;
@@ -221,30 +247,30 @@ async function runSetup() {
         ALTER LOGIN [NV_2] WITH PASSWORD = N'123456';
       END
 
-      IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'NV_2')
+      IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'2')
       BEGIN
-        CREATE USER [NV_2] FOR LOGIN [NV_2];
+        CREATE USER [2] FOR LOGIN [NV_2];
       END
-      ALTER ROLE [Nhanvien] ADD MEMBER [NV_2];
+      ALTER ROLE [Nhanvien] ADD MEMBER [2];
     `);
-    console.log('   ✅ Đã tạo tài khoản mẫu:');
-    console.log('      👤 Quản trị: Username = "NV_1" | Password = "123456" | Quyền = Admin');
-    console.log('      👤 Nhân viên: Username = "NV_2" | Password = "123456" | Quyền = Nhanvien');
+    console.log('   Đã tạo 2 tài khoản kiểm thử duy nhất:');
+    console.log('      Quản trị : Login = "NV_1" | Password = "123456" | Role: Admin    (MANV: 1)');
+    console.log('      Nhân viên: Login = "NV_2" | Password = "123456" | Role: Nhanvien (MANV: 2)');
 
     console.log('\n===============================================================');
-    console.log('🎉🎉 THIẾT LẬP DATABASE QLVT THÀNH CÔNG 100%! BẠN CÓ THỂ CHẠY WEB NGAY!');
-    console.log('📊 Thống kê đối tượng nạp vào:');
-    console.log(`   • Cấu trúc 8 bảng dữ liệu: Đầy đủ (database/init_database.sql)`);
-    console.log(`   • Functions              : ${fnCount} file`);
-    console.log(`   • Stored Procedures      : ${spCount} file`);
-    console.log(`   • Dữ liệu mẫu (Seed)     : Hoàn tất`);
-    console.log(`   • Triggers               : ${trCount} file`);
-    console.log(`   • Logins kiểm thử        : NV_1 (Admin), NV_2 (Nhanvien)`);
-    console.log('👉 Khởi động web: npm run dev (hoặc npm start)');
+    console.log('THIET LAP DATABASE QLVT THANH CONG!');
+    console.log('Thong ke doi tuong nap vao:');
+    console.log(`   - Cau truc 8 bang du lieu: Day du (database/init_database.sql)`);
+    console.log(`   - Functions              : ${fnCount} file`);
+    console.log(`   - Stored Procedures      : ${spCount} file`);
+    console.log(`   - Du lieu mau (Seed)     : Hoan tat`);
+    console.log(`   - Triggers               : ${trCount} file`);
+    console.log(`   - Logins kiem thu        : NV_1 (Admin), NV_2 (Nhanvien)`);
+    console.log('Khoi dong web: npm run dev (hoac npm start)');
     console.log('===============================================================\n');
 
   } catch (error) {
-    console.error('\n❌ QUY TRÌNH THIẾT LẬP THẤT BẠI:', error.message);
+    console.error('\nQUY TRINH THIET LAP THAT BAI:', error.message);
     process.exit(1);
   } finally {
     if (masterPool) await masterPool.close();

@@ -11,6 +11,12 @@ Dự án phát triển ứng dụng quản lý vật tư theo mô hình phân t�
 * **Bảo mật:** SQL Server Security (Logins, Users, Roles).
 * **Đóng gói:** Docker & Docker Compose.
 
+### 📚 Hệ thống Tài liệu Kiến trúc & Đặc tả (Docs Framework):
+Toàn bộ quy tắc kiến trúc và nghiệp vụ của dự án được chuẩn hóa theo bộ 3 file trong thư mục [`docs/`](docs/):
+* 📐 **[`docs/01-SYSTEM_RULES.md`](docs/01-SYSTEM_RULES.md):** Bộ quy tắc kiến trúc lõi (Clean MVC, 4 Core Rules: OPENJSON, Transaction, Session Identity, SQL Server Security, Validation 3 lớp, phân định trách nhiệm 3 thành viên).
+* ⚙️ **[`docs/02-TECHNOLOGY_PROFILE.md`](docs/02-TECHNOLOGY_PROFILE.md):** Hồ sơ công nghệ triển khai (Express, EJS, SQL Server Connection Pool, chuẩn tuần tự hóa Master-Detail, bảng ánh xạ mã HTTP status).
+* 📋 **[`docs/03-BUSINESS_MODULES.md`](docs/03-BUSINESS_MODULES.md):** Đặc tả 7 module nghiệp vụ, pipeline 4 bước giữa 3 thành viên, chi tiết Rule Sets và Module Contracts (JSON Schemas) phục vụ tích hợp độc lập.
+
 ---
 
 ## 2. HƯỚNG DẪN KHỞI TẠO, CẬP NHẬT & DỮ LIỆU MẪU CSDL
@@ -92,8 +98,8 @@ npm run db:setup
 6. **Tự động chạy `database/seed/seed_data.sql`:** Nạp đủ 55 nhân viên mẫu và dữ liệu mẫu của 7 bảng còn lại. *(Được nạp TRƯỚC Triggers để tránh trigger tự động tính toán làm lệch số lượng tồn kho ban đầu)*.
 7. Tự động nạp toàn bộ Triggers trong `database/triggers/`.
 8. Tự động tạo 2 tài khoản SQL Server Logins kiểm thử:
-   * 👤 **Admin:** Username = `NV_1` | Password = `123456`
-   * 👤 **Nhân viên:** Username = `NV_2` | Password = `123456`
+   * 👤 **Admin:** Username = `NV_1` | Password = `123456` (User DB = `1`, MANV: 1, Role: Admin)
+   * 👤 **Nhân viên:** Username = `NV_2` | Password = `123456` (User DB = `2`, MANV: 2, Role: Nhanvien)*
 
 #### ⚠️ Lưu ý quan trọng khi chạy `db:setup`:
 * ⛔ **XÓA SẠCH DỮ LIỆU CŨ:** Lệnh này sẽ `DROP` lại các bảng cũ và nạp lại seed data mặc định. Nếu bạn đang có dữ liệu test quan trọng tự nhập trên máy, dữ liệu đó **sẽ bị mất**.

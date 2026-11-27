@@ -1,0 +1,29 @@
+@page { size: A4 landscape; margin: 14mm 12mm 16mm; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e8ebef; color: #111; font-family: Arial, Helvetica, sans-serif; font-size: 11px; }
+.toolbar { position: sticky; top: 0; z-index: 5; display: flex; justify-content: center; gap: 10px; padding: 12px; background: #202938; }
+.toolbar button { border: 0; border-radius: 5px; padding: 9px 16px; color: #fff; background: #1769aa; font-weight: 700; cursor: pointer; }
+.toolbar button.secondary { background: #596273; }
+.paper { width: 297mm; min-height: 210mm; margin: 18px auto; padding: 14mm 12mm; background: #fff; box-shadow: 0 2px 14px #0002; }
+.document-header { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 10px; }
+.company-block, .national-block { display: flex; flex-direction: column; gap: 4px; }
+.national-block { text-align: center; }
+.heading { text-align: center; margin: 24px 0 18px; }
+.heading h1 { margin: 0 0 7px; font-size: 19px; font-weight: 700; text-transform: uppercase; }
+.subtitle, .period { margin-top: 4px; font-size: 11px; }
+table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 10px; }
+th, td { border: 1px solid #333; padding: 6px 5px; vertical-align: middle; }
+thead { display: table-header-group; }
+tfoot { display: table-row-group; font-weight: 700; }
+th { text-align: center; font-weight: 700; background: #f1f1f1; }
+td.center { text-align: center; }
+td.number, th.number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+tr { break-inside: avoid; page-break-inside: avoid; }
+.empty { margin: 22px 0; text-align: center; font-style: italic; }
+.signatures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 32px; text-align: center; break-inside: avoid; }
+.signatures div { display: flex; flex-direction: column; gap: 5px; min-height: 95px; }
+.signatures em { font-size: 10px; }
+.signatures span { flex: 1; }
+.document-footer { margin-top: 12px; text-align: right; font-size: 9px; color: #444; }
+@media screen { .paper { min-height: 210mm; } }
+@media print { body { background: #fff; } .toolbar { display: none !important; } .paper { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; } }

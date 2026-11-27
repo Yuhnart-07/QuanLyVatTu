@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %></title>
+  <link rel="stylesheet" href="/css/report-print.css">
+</head>
+<body>
+  <div class="toolbar no-print">
+    <button type="button" onclick="window.print()">In / Lưu PDF</button>
+    <button type="button" class="secondary" onclick="window.close()">Đóng</button>
+  </div>
+
+  <main class="paper">
+    <header class="document-header">
+      <div class="company-block">
+        <strong>CÔNG TY ................................................</strong>
+        <span>Địa chỉ: ................................................................................</span>
+        <span>Điện thoại: ....................................</span>
+      </div>
+      <div class="national-block">
+        <strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong>
+        <strong>Độc lập - Tự do - Hạnh phúc</strong>
+        <span>--------------------------</span>
+      </div>
+    </header>
+
+    <section class="heading">
+      <h1><%= reportTitle %></h1>
+      <div class="subtitle"><%= reportSubtitle %></div>
+      <% if (period) { %><div class="period"><%= period %></div><% } %>
+    </section>
+
+    <% const n = v => Number(v || 0).toLocaleString('vi-VN'); %>
+    <% const d = v => v ? new Date(v).toLocaleDateString('vi-VN') : ''; %>
+
+    <% if (reportType === 'employees') { %>
+      <table><thead><tr><th>STT</th><th>Mã NV</th><th>Họ</th><th>Tên</th><th>Địa chỉ</th><th>Ngày sinh</th><th>Lương (VNĐ)</th></tr></thead><tbody>
+      <% data.forEach((r,i) => { %><tr><td class="center"><%= i+1 %></td><td><%= r.MANV %></td><td><%= r.HO || '' %></td><td><%= r.TEN || '' %></td><td><%= r.DIACHI || '' %></td><td class="center"><%= d(r.NGAYSINH) %></td><td class="number"><%= n(r.LUONG) %></td></tr><% }) %>
+      </tbody></table>
+    <% } else if (reportType === 'materials') { %>
+      <table><thead><tr><th>STT</th><th>Mã vật tư</th><th>Tên vật tư</th><th>Đơn vị tính</th><th>Số lượng tồn</th></tr></thead><tbody>
+      <% data.forEach((r,i) => { %><tr><td class="center"><%= i+1 %></td><td><%= r.MAVT %></td><td><%= r.TENVT %></td><td class="center"><%= r.DVT || '' %></td><td class="number"><%= n(r.Soluongton) %></td></tr><% }) %>
+      </tbody></table>
+    <% } else if (reportType === 'pending-orders') { %>
+      <table><thead><tr><th>STT</th><th>Mã DDH</th><th>Ngày đặt</th><th>Nhà cung cấp</th><th>Nhân viên</th><th>Mã VT</th><th>Tên vật tư</th><th>ĐVT</th><th>SL đặt</th><th>Đã nhập</th><th>Còn thiếu</th><th>Trạng thái</th></tr></thead><tbody>
+      <% data.forEach((r,i) => { %><tr><td class="center"><%= i+1 %></td><td><%= r.MasoDDH %></td><td class="center"><%= d(r.NgayDat) %></td><td><%= r.NhaCC || '' %></td><td><%= r.NhanVienPhuTrach || '' %></td><td><%= r.MAVT %></td><td><%= r.TENVT %></td><td class="center"><%= r.DVT || '' %></td><td class="number"><%= n(r.SoLuongDat) %></td><td class="number"><%= n(r.SoLuongDaNhap) %></td><td class="number"><%= n(r.SoLuongConLai) %></td><td><%= r.TrangThaiVatTu || '' %></td></tr><% }) %>
+      </tbody></table>
+    <% } else if (reportType === 'detail-in-out') { %>
+      <% let totalIn=0, totalOut=0; %>
+      <table><thead><tr><th>STT</th><th>Ngày</th><th>Loại</th><th>Mã phiếu</th><th>Mã VT</th><th>Tên vật tư</th><th>ĐVT</th><th>Số lượng</th><th>Đơn giá</th><th>Trị giá</th></tr></thead><tbody>
+      <% data.forEach((r,i) => { const amount=Number(r.TriGia || 0); if(String(r.LoaiGiaoDich).toUpperCase().includes('NHẬP')) totalIn+=amount; else totalOut+=amount; %><tr><td class="center"><%= i+1 %></td><td class="center"><%= d(r.Ngay) %></td><td class="center"><%= r.LoaiGiaoDich %></td><td><%= r.MaPhieu %></td><td><%= r.MaVatTu %></td><td><%= r.TenVatTu %></td><td class="center"><%= r.DVT || '' %></td><td class="number"><%= n(r.SoLuong) %></td><td class="number"><%= n(r.DonGia) %></td><td class="number"><%= n(r.TriGia) %></td></tr><% }) %>
+      </tbody><tfoot><tr><th colspan="9">TỔNG TRỊ GIÁ NHẬP</th><th class="number"><%= n(totalIn) %></th></tr><tr><th colspan="9">TỔNG TRỊ GIÁ XUẤT</th><th class="number"><%= n(totalOut) %></th></tr></tfoot></table>
+    <% } else if (reportType === 'receipt' || reportType === 'issue') { %>
+      <% const receipt=reportType==='receipt'; let totalCount=0,totalAmount=0; %>
+      <table><thead><tr><th>Tháng</th><th>Số phiếu <%= receipt?'nhập':'xuất' %></th><th>Tổng trị giá (VNĐ)</th></tr></thead><tbody>
+      <% data.forEach(r => { const count=Number(receipt?r.SoPhieuNhap:r.SoPhieuXuat)||0; const amount=Number(receipt?r.TongGiaTriNhap:r.TongGiaTriXuat)||0; totalCount+=count; totalAmount+=amount; %><tr><td class="center">Tháng <%= r.Thang %></td><td class="number"><%= n(count) %></td><td class="number"><%= n(amount) %></td></tr><% }) %>
+      </tbody><tfoot><tr><th>TỔNG CỘNG</th><th class="number"><%= n(totalCount) %></th><th class="number"><%= n(totalAmount) %></th></tr></tfoot></table>
+    <% } else if (reportType === 'summary-in-out') { %>
+      <% let totalIn=0,totalOut=0; data.forEach(r=>{totalIn+=Number(r.TongNhap)||0;totalOut+=Number(r.TongXuat)||0;}); %>
+      <table><thead><tr><th>NGÀY</th><th>NHẬP (VNĐ)</th><th>TỶ LỆ</th><th>XUẤT (VNĐ)</th><th>TỶ LỆ</th></tr></thead><tbody>
+      <% data.forEach(r => { %><tr><td class="center"><%= d(r.Ngay) %></td><td class="number"><%= n(r.TongNhap) %></td><td class="number"><%= Number(r.TyLeNhap||0).toFixed(2) %>%</td><td class="number"><%= n(r.TongXuat) %></td><td class="number"><%= Number(r.TyLeXuat||0).toFixed(2) %>%</td></tr><% }) %>
+      </tbody><tfoot><tr><th>CỘNG</th><th class="number"><%= n(totalIn) %></th><th class="center"><%= totalIn ? '100,00%' : '0,00%' %></th><th class="number"><%= n(totalOut) %></th><th class="center"><%= totalOut ? '100,00%' : '0,00%' %></th></tr></tfoot></table>
+    <% } %>
+
+    <% if (!data.length) { %><p class="empty">Không có dữ liệu trong điều kiện đã chọn.</p><% } %>
+
+    <div class="signatures">
+      <div><strong>NGƯỜI LẬP BÁO CÁO</strong><em>(Ký, ghi rõ họ tên)</em><span></span></div>
+      <div><strong>TRƯỞNG BỘ PHẬN</strong><em>(Ký, ghi rõ họ tên)</em><span></span></div>
+      <div><strong>GIÁM ĐỐC</strong><em>(Ký, đóng dấu)</em><span></span></div>
+    </div>
+    <footer class="document-footer">Thời điểm lập: <%= generatedAt.toLocaleString('vi-VN') %></footer>
+  </main>
+  <script>window.addEventListener('load',()=>{ /* Người dùng chủ động bấm In / Lưu PDF để kiểm tra preview trước. */ });</script>
+</body>
+</html>

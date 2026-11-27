@@ -15,6 +15,15 @@
 
   <!-- Danh sách Master đơn hàng -->
   <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <div class="p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-3 bg-gray-50/60">
+      <div class="relative w-full sm:w-80">
+        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+        <input type="search" id="orderSearchInput" autocomplete="off"
+          placeholder="Tìm mã DDH, nhà cung cấp, nhân viên..."
+          class="w-full pl-8 pr-3 py-2 text-xs bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+      </div>
+      <span class="text-xs text-gray-500">Tìm kiếm không dấu, hỗ trợ nhiều từ khóa</span>
+    </div>
     <div class="overflow-x-auto">
       <table class="w-full text-left border-collapse text-sm">
         <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
@@ -26,7 +35,7 @@
             <th class="px-4 py-3 border-b text-center">Thao tác</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-100">
+        <tbody id="ordersTableBody" class="divide-y divide-gray-100">
           <% if (typeof orders !== 'undefined' && orders && orders.length > 0) { %>
             <% orders.forEach(order => { %>
               <tr class="hover:bg-gray-50 transition cursor-pointer" onclick="viewOrderDetails('<%= order.MasoDDH %>')">
@@ -49,3 +58,5 @@
     </div>
   </div>
 </div>
+
+<script src="/js/orders.js"></script>

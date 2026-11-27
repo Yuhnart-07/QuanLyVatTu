@@ -5,7 +5,8 @@
 // =======================================================
 
 function validateCreate(req, res, next) {
-  const { mapn, masoDDH, details } = req.body;
+  const { masoDDH, details } = req.body;
+  const mapn = req.body.mapn || req.params.id;
 
   // RULE 03: Loại bỏ hoàn toàn manv từ client
   delete req.body.manv;

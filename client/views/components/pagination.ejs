@@ -1,3 +1,11 @@
+<% 
+  const _paginationItems = (typeof materials !== 'undefined' && materials) 
+    ? materials 
+    : ((typeof employees !== 'undefined' && employees) 
+        ? employees 
+        : ((typeof receipts !== 'undefined' && receipts) ? receipts : []));
+  const _totalInitialRecords = _paginationItems.length;
+%>
 <!-- ====================================================================================
      PAGINATION COMPONENT (Phong cách Sapo SaaS ERP - Chân bảng dữ liệu)
      ==================================================================================== -->
@@ -6,9 +14,9 @@
   <!-- 1. THỐNG KÊ SỐ BẢN GHI (BÊN TRÁI) -->
   <div class="flex items-center space-x-1">
     <span>Hiển thị</span>
-    <span class="font-semibold text-slate-700 font-mono" id="pageRangeText"><%= (typeof employees !== 'undefined' && employees && employees.length > 0) ? `1 - ${Math.min(10, employees.length)}` : '1 - 10' %></span>
+    <span class="font-semibold text-slate-700" id="pageRangeText"><%= _totalInitialRecords > 0 ? `1 - ${Math.min(10, _totalInitialRecords)}` : '0 - 0' %></span>
     <span>trên tổng số</span>
-    <span class="font-semibold text-slate-700 font-mono" id="totalRecordsText"><%= (typeof employees !== 'undefined' && employees) ? employees.length : '--' %></span>
+    <span class="font-semibold text-slate-700" id="totalRecordsText"><%= _totalInitialRecords %></span>
     <span>bản ghi</span>
   </div>
 

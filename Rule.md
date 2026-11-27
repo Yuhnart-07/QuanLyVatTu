@@ -398,7 +398,7 @@ SQL Server
 ├── Logins (login_admin, login_nv01...)
 ├── Server Roles
 └── Database QLVT
-    ├── Users (nv01, nv02...)
+    ├── Users (1, 2...)
     ├── Database Roles (Admin, Nhanvien)
     └── Permissions
 ```
@@ -500,6 +500,9 @@ SQL Server (OPENJSON + Xử lý Transaction)
 ```
 
 ---
+## LƯU Ý: 
+Luôn đưa bản kế hoạch hướng đi và chờ người dùng duyệt rồi mới tiến hành viết code 
+
 
 ## 4 RULE CỐT LÕI BẮT BUỘC TUÂN THỦ
 

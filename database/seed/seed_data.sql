@@ -84,14 +84,38 @@ INSERT INTO dbo.Nhanvien (MANV, HO, TEN, DIACHI, NGAYSINH, LUONG, GHICHU) VALUES
 (54, N'Phạm Thanh', N'Tùng',   N'49 Nguyễn Chánh, Q.Cầu Giấy, Hà Nội',   '1990-07-04', 8500000, N'Kỹ thuật viên kiểm định vật tư'),
 (55, N'Hoàng Ánh',  N'Tuyết',  N'26 Nguyễn Bỉnh Khiêm, Q.1, TP.HCM',     '1996-10-31', 6900000, N'Nhân viên tổng hợp báo cáo kho');
 
--- 2. Vattu (6 loại vật tư xây dựng)
+-- 2. Vattu (30 loại vật tư xây dựng & hoàn thiện phong phú)
 INSERT INTO dbo.Vattu (MAVT, TENVT, DVT, Soluongton) VALUES
-(N'VT01', N'Xi măng Hà Tiên',  N'Bao',    150),
-(N'VT02', N'Sắt phi 10',       N'Kg',     800),
-(N'VT03', N'Gạch ống 4 lỗ',    N'Viên',   3500),
-(N'VT04', N'Cát vàng xây dựng',N'M3',     60),
-(N'VT05', N'Đá xanh 1x2',      N'M3',     45),
-(N'VT06', N'Sơn Dulux nội thất',N'Thùng', 90);
+(N'VT01', N'Xi măng Hà Tiên',        N'Bao',    150),
+(N'VT02', N'Sắt phi 10',             N'Kg',     800),
+(N'VT03', N'Gạch ống 4 lỗ',          N'Viên',   3500),
+(N'VT04', N'Cát vàng xây dựng',      N'M3',     60),
+(N'VT05', N'Đá xanh 1x2',            N'M3',     45),
+(N'VT06', N'Sơn Dulux nội thất',      N'Thùng',  90),
+(N'VT07', N'Ống nhựa Bình Minh D90', N'Cây',    120),
+(N'VT08', N'Thép cuộn phi 6 Hòa Phát',N'Kg',    1500),
+(N'VT09', N'Xi măng Nghi Sơn PCB40', N'Bao',    200),
+(N'VT10', N'Gạch men Prime 60x60',    N'Hộp',    350),
+(N'VT11', N'Cát mịn trát tường',     N'M3',     30),
+(N'VT12', N'Dây điện Cadivi 2.5mm',  N'Cuộn',   80),
+(N'VT13', N'Sơn lót kiềm Jotun',     N'Thùng',  45),
+(N'VT14', N'Đá mi bụi sàng',         N'M3',     50),
+(N'VT15', N'Tôn lạnh màu Hoa Sen',   N'Tấm',    180),
+(N'VT16', N'Gạch đinh đặc chịu lực', N'Viên',   5000),
+(N'VT17', N'Thép hình I 150x75',     N'Cây',    40),
+(N'VT18', N'Bột trét tường Việt Mỹ', N'Bao',    110),
+(N'VT19', N'Ống thép mạ kẽm D60',    N'Cây',    65),
+(N'VT20', N'Ngói lợp men Đồng Nai',  N'Viên',   1200),
+(N'VT21', N'Lưới thép hàn bê tông',  N'Cuộn',   25),
+(N'VT22', N'Keo dán gạch Weber',     N'Bao',    85),
+(N'VT23', N'Khóa tay gạt Huy Hoàng', N'Bộ',     0),
+(N'VT24', N'Đèn LED âm trần Rạng Đông',N'Cái',  0),
+(N'VT25', N'Bồn nước Tân Á 1000L',   N'Cái',    8),
+(N'VT26', N'Kính cường lực 10mm',    N'M2',     75),
+(N'VT27', N'Chống thấm Sika Latex TH',N'Can',   0),
+(N'VT28', N'Van bi đồng Miha D27',   N'Cái',    150),
+(N'VT29', N'Thiết bị đóng cắt CB Pana',N'Cái',  95),
+(N'VT30', N'Thép cây phi 18 Việt Nhật',N'Cây',  160);
 
 -- 3. DatHang (3 đơn đặt hàng)
 INSERT INTO dbo.DatHang (MasoDDH, NGAY, NhaCC, MANV) VALUES

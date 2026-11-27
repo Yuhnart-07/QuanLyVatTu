@@ -1,77 +1,230 @@
-<!-- View 1.2: Nhập Danh Mục Vật Tư -->
-<!-- Chức năng: Thêm, Xóa, Ghi, Phục hồi (Undo), Tìm kiếm, Thoát -->
-<!-- Tham chiếu: De.md Mục II.1.2 -->
+<!-- ======================================================= -->
+<!-- client/views/materials/index.ejs -->
+<!-- Mục 1.2: Quản Lý Danh Mục Vật Tư (Thêm, Xóa, Sửa, Phục hồi Undo 1 bước, Tìm kiếm) -->
+<!-- Phong cách: Sapo SaaS ERP / Modern Inventory -->
+<!-- Tham chiếu: De.md Mục II.1.2, PhanTichNghiepVu.md UC02, BR02, BR11 -->
+<!-- ======================================================= -->
 
 <div class="space-y-6">
-  <!-- Thanh công cụ & Tìm kiếm -->
-  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 rounded-xl shadow-sm border border-gray-100">
-    <div class="flex items-center space-x-2">
-      <button onclick="openCreateMaterialModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3.5 py-2 rounded-lg text-sm font-medium flex items-center space-x-1.5 transition">
-        <i class="fa-solid fa-plus"></i>
-        <span>Thêm</span>
-      </button>
-      <button id="btnUndoMaterial" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3.5 py-2 rounded-lg text-sm font-medium flex items-center space-x-1.5 transition">
-        <i class="fa-solid fa-rotate-left"></i>
-        <span>Phục hồi</span>
-      </button>
+
+  <!-- 1. BREADCRUMB & TIÊU ĐỀ TRANG -->
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-slate-900 tracking-tight">
+        Quản Lý Danh Mục Vật Tư
+      </h1>
+      <p class="text-xs text-slate-500 mt-1">
+        Quản lý danh sách vật tư trong kho hàng, theo dõi đơn vị tính và số lượng tồn khả dụng.
+      </p>
     </div>
 
-    <div class="relative w-full sm:w-72">
-      <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
-        <i class="fa-solid fa-magnifying-glass"></i>
-      </span>
-      <input type="text" id="materialSearch" placeholder="Tìm theo tên vật tư, ĐVT..." 
-        class="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500">
+    <!-- Thanh nút hành động nhanh -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <!-- Nút Phục hồi (Undo) 1 bước gần nhất -->
+      <button 
+        id="btnUndo" 
+        type="button"
+        onclick="handleUndoClick()" 
+        class="sapo-btn btn-sapo-undo <%= (typeof undoState !== 'undefined' && undoState && undoState.canUndo) ? '' : 'opacity-50 cursor-not-allowed' %>"
+        <%= (typeof undoState !== 'undefined' && undoState && undoState.canUndo) ? '' : 'disabled' %>
+        title="<%= (typeof undoState !== 'undefined' && undoState && undoState.lastAction?.description) ? 'Phục hồi thao tác: ' + undoState.lastAction.description : 'Chưa có thao tác nào để phục hồi' %>"
+      >
+        <i class="fa-solid fa-rotate-left mr-1"></i>
+        <span>Phục hồi</span>
+      </button>
+
+      <!-- Nút Thêm mới vật tư -->
+      <button 
+        type="button"
+        onclick="openCreateMaterialModal()" 
+        class="sapo-btn btn-sapo-primary" 
+        title="Thêm vật tư mới"
+      >
+        <i class="fa-solid fa-plus mr-1"></i>
+        <span>Thêm vật tư</span>
+      </button>
     </div>
   </div>
 
-  <!-- Bảng dữ liệu vật tư -->
-  <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-    <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
-      <h2 class="font-bold text-gray-800 text-base">Danh Mục Vật Tư (Bảng Vattu)</h2>
-      <span class="text-xs text-gray-500">Mã vật tư: 4 ký tự | Tên duy nhất</span>
+  <!-- 2. THẺ THỐNG KÊ TỔNG QUAN (QUICK METRICS) -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <!-- Tổng loại vật tư -->
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+      <div>
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tổng Loại Mặt Hàng</div>
+        <div class="text-2xl font-bold text-slate-900 mt-1" id="statTotalMaterials">
+          <%= (typeof materials !== 'undefined' && materials) ? materials.length : 0 %>
+        </div>
+      </div>
+      <div class="w-11 h-11 rounded-xl bg-blue-50 text-[#0088ff] flex items-center justify-center text-xl">
+        <i class="fa-solid fa-boxes-stacked"></i>
+      </div>
     </div>
 
+    <!-- Tổng lượng tồn kho -->
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+      <div>
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tổng Lượng Tồn Kho</div>
+        <div class="text-2xl font-bold text-emerald-600 mt-1" id="statTotalStock">
+          <% 
+            let totalStock = 0;
+            if (typeof materials !== 'undefined' && materials) {
+              totalStock = materials.reduce((sum, m) => sum + (Number(m.Soluongton) || 0), 0);
+            }
+          %>
+          <%= Number(totalStock).toLocaleString('vi-VN') %>
+        </div>
+      </div>
+      <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+        <i class="fa-solid fa-cubes"></i>
+      </div>
+    </div>
+
+    <!-- Số loại vật tư hết hàng (Tồn = 0) -->
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+      <div>
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Mặt Hàng Hết Tồn Kho</div>
+        <div class="text-2xl font-bold text-rose-600 mt-1" id="statOutOfStock">
+          <% 
+            let outOfStock = 0;
+            if (typeof materials !== 'undefined' && materials) {
+              outOfStock = materials.filter(m => (Number(m.Soluongton) || 0) <= 0).length;
+            }
+          %>
+          <%= outOfStock %>
+        </div>
+      </div>
+      <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl" title="Mặt hàng cần nhập thêm">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. BẢNG DỮ LIỆU CHUẨN SAPO (DATA TABLE CARD) -->
+  <div class="sapo-card">
+    
+    <!-- Header của Card: Ô Tìm kiếm thời gian thực -->
+    <div class="p-4 border-b border-slate-100 flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 bg-white rounded-t-xl">
+      <div class="text-xs font-semibold text-slate-500 flex items-center gap-2">
+        <i class="fa-solid fa-layer-group text-[#0088ff]"></i>
+        <span>Danh Mục Vật Tư</span>
+      </div>
+
+      <!-- Ô tìm kiếm trong bảng -->
+      <div class="relative w-full md:w-80">
+        <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+          <i class="fa-solid fa-magnifying-glass text-xs"></i>
+        </span>
+        <input 
+          type="text" 
+          id="materialSearch" 
+          placeholder="Tìm theo Mã VT, Tên vật tư, ĐVT..." 
+          class="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0088ff]/20 focus:border-[#0088ff] transition"
+        >
+      </div>
+    </div>
+
+    <!-- Bảng nội dung danh sách -->
     <div class="overflow-x-auto">
-      <table class="w-full text-left border-collapse text-sm">
-        <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
+      <table class="sapo-table">
+        <thead>
           <tr>
-            <th class="px-4 py-3 border-b">Mã VT</th>
-            <th class="px-4 py-3 border-b">Tên vật tư</th>
-            <th class="px-4 py-3 border-b">Đơn vị tính</th>
-            <th class="px-4 py-3 border-b text-right">Số lượng tồn</th>
-            <th class="px-4 py-3 border-b text-center">Thao tác</th>
+            <th class="w-24">Mã VT</th>
+            <th>Tên Vật Tư</th>
+            <th class="w-36">Đơn Vị Tính</th>
+            <th class="text-right w-40">Số Lượng Tồn</th>
+            <th class="text-center w-28">Thao Tác</th>
           </tr>
         </thead>
-        <tbody id="materialTableBody" class="divide-y divide-gray-100">
+        <tbody id="materialTableBody" class="divide-y divide-slate-100">
           <% if (typeof materials !== 'undefined' && materials && materials.length > 0) { %>
-            <% materials.forEach(vt => { %>
-              <tr class="hover:bg-gray-50 transition">
-                <td class="px-4 py-3 font-semibold text-gray-900 font-mono"><%= vt.MAVT %></td>
-                <td class="px-4 py-3 font-medium"><%= vt.TENVT %></td>
-                <td class="px-4 py-3 text-gray-500"><%= vt.DVT %></td>
-                <td class="px-4 py-3 text-right font-mono font-medium <%= vt.Soluongton > 0 ? 'text-blue-600' : 'text-red-500' %>">
-                  <%= Number(vt.Soluongton).toLocaleString('vi-VN') %>
+            <% const initialDisplay = materials.slice(0, 10); %>
+            <% initialDisplay.forEach(vt => { %>
+              <tr class="hover:bg-slate-50/80 transition" 
+                  data-mavt="<%= vt.MAVT %>" 
+                  data-tenvt="<%= vt.TENVT %>" 
+                  data-dvt="<%= vt.DVT || '' %>" 
+                  data-soluongton="<%= vt.Soluongton || 0 %>" 
+                  data-da-phat-sinh-giao-dich="<%= vt.DA_PHAT_SINH_GIAO_DICH ? 1 : 0 %>">
+                
+                <!-- Mã VT -->
+                <td class="sapo-cell-code font-bold text-[#0088ff]">
+                  <%= vt.MAVT %>
                 </td>
-                <td class="px-4 py-3 text-center space-x-2">
-                  <button onclick="editMaterial('<%= vt.MAVT %>')" class="text-indigo-600 hover:text-indigo-800">
-                    <i class="fa-solid fa-pen-to-square"></i> Sửa
-                  </button>
-                  <button onclick="deleteMaterial('<%= vt.MAVT %>')" class="text-red-600 hover:text-red-800">
-                    <i class="fa-solid fa-trash-can"></i> Xóa
-                  </button>
+
+                <!-- Tên vật tư -->
+                <td>
+                  <div class="font-semibold text-slate-900"><%= vt.TENVT %></div>
+                </td>
+
+                <!-- Đơn vị tính -->
+                <td class="text-slate-600 font-medium text-xs">
+                  <span class="inline-block px-2.5 py-1 rounded bg-slate-100 text-slate-700">
+                    <%= vt.DVT || '-' %>
+                  </span>
+                </td>
+
+                <!-- Số lượng tồn (Căn phải) -->
+                <td class="sapo-cell-amount font-semibold <%= vt.Soluongton > 0 ? 'text-emerald-600' : 'text-rose-500' %>">
+                  <%= Number(vt.Soluongton || 0).toLocaleString('vi-VN') %>
+                </td>
+
+                <!-- Thao tác: Sửa, Xóa (Khóa xóa nếu đã có giao dịch kho - BR11) -->
+                <td class="text-center">
+                  <div class="inline-flex items-center space-x-1">
+                    <button 
+                      type="button" 
+                      onclick="editMaterial('<%= vt.MAVT %>')" 
+                      class="sapo-btn-icon" 
+                      title="Chỉnh sửa vật tư"
+                    >
+                      <i class="fa-regular fa-pen-to-square text-sm"></i>
+                    </button>
+                    <% if (vt.DA_PHAT_SINH_GIAO_DICH) { %>
+                      <span 
+                        class="sapo-btn-icon locked cursor-not-allowed inline-flex items-center justify-center text-slate-400 select-none" 
+                        title="Không thể xóa vật tư đã có giao dịch kho"
+                      >
+                        <i class="fa-solid fa-lock text-xs"></i>
+                      </span>
+                    <% } else { %>
+                      <button 
+                        type="button" 
+                        onclick="deleteMaterial('<%= vt.MAVT %>', '<%= vt.TENVT.replace(/'/g, "\\'") %>')" 
+                        class="sapo-btn-icon delete" 
+                        title="Xóa vật tư"
+                      >
+                        <i class="fa-regular fa-trash-can text-sm"></i>
+                      </button>
+                    <% } %>
+                  </div>
                 </td>
               </tr>
             <% }) %>
           <% } else { %>
             <tr>
-              <td colspan="5" class="px-4 py-8 text-center text-gray-400">Chưa có danh mục vật tư.</td>
+              <td colspan="5" class="px-4 py-12 text-center text-slate-400">
+                <div class="flex flex-col items-center justify-center">
+                  <i class="fa-solid fa-boxes-packing text-4xl mb-3 text-slate-300"></i>
+                  <span class="text-sm font-medium">Chưa có danh mục vật tư nào trong hệ thống.</span>
+                </div>
+              </td>
             </tr>
           <% } %>
         </tbody>
       </table>
     </div>
 
+    <!-- Thanh phân trang Sapo -->
     <%- include('../components/pagination') %>
   </div>
+
 </div>
+
+<!-- Dữ liệu ban đầu phục vụ phân trang tức thì -->
+<script>
+  window.INITIAL_MATERIALS = <%- JSON.stringify(materials || []) %>;
+</script>
+
+<!-- Nạp file JavaScript xử lý riêng cho nghiệp vụ Quản lý Vật tư -->
+<script src="/js/materials.js"></script>

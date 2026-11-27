@@ -10,8 +10,11 @@ const issueController = require('../controllers/issueController');
 const issueValidator = require('../validators/issueValidator');
 
 router.get('/', issueController.getAll);
+router.get('/undo-state', issueController.getUndoState);
+router.post('/undo', issueController.undo);
 router.get('/:id', issueController.getById);
 router.post('/', issueValidator.validateCreate, issueController.create);
+router.put('/:id', issueValidator.validateCreate, issueController.update);
 router.delete('/:id', issueController.delete);
 
 module.exports = router;
