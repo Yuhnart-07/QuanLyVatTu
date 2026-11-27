@@ -32,3 +32,7 @@ exports.getOrderItems = async (masoDDH) => {
   return await receiptRepository.getOrderItems(masoDDH);
 };
 
+exports.getAvailableOrders = async () => {
+  return await receiptRepository.getAvailableOrders();
+};
+

@@ -182,6 +182,43 @@ CREATE TABLE dbo.CTPX (
 GO
 PRINT N'  [OK] Tạo bảng 8: CTPX';
 
+-- =======================================================
+-- 3. BỘ CHỈ MỤC TỐI ƯU HIỆU NĂNG (PERFORMANCE INDEXES)
+-- =======================================================
+PRINT N'>>> Bắt đầu tạo các chỉ mục Non-clustered tối ưu truy vấn...';
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_PhieuNhap_MasoDDH' AND object_id = OBJECT_ID(N'dbo.PhieuNhap'))
+    CREATE NONCLUSTERED INDEX IX_PhieuNhap_MasoDDH ON dbo.PhieuNhap(MasoDDH) INCLUDE (MAPN, NGAY, MANV);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_PhieuNhap_NGAY' AND object_id = OBJECT_ID(N'dbo.PhieuNhap'))
+    CREATE NONCLUSTERED INDEX IX_PhieuNhap_NGAY ON dbo.PhieuNhap(NGAY DESC, MAPN DESC) INCLUDE (MasoDDH, MANV);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_CTPN_MAVT' AND object_id = OBJECT_ID(N'dbo.CTPN'))
+    CREATE NONCLUSTERED INDEX IX_CTPN_MAVT ON dbo.CTPN(MAVT) INCLUDE (MAPN, SOLUONG, DONGIA);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_DatHang_NGAY' AND object_id = OBJECT_ID(N'dbo.DatHang'))
+    CREATE NONCLUSTERED INDEX IX_DatHang_NGAY ON dbo.DatHang(NGAY DESC, MasoDDH ASC) INCLUDE (NhaCC, MANV);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_CTDDH_MAVT' AND object_id = OBJECT_ID(N'dbo.CTDDH'))
+    CREATE NONCLUSTERED INDEX IX_CTDDH_MAVT ON dbo.CTDDH(MAVT) INCLUDE (MasoDDH, SOLUONG, DONGIA);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_PhieuXuat_NGAY' AND object_id = OBJECT_ID(N'dbo.PhieuXuat'))
+    CREATE NONCLUSTERED INDEX IX_PhieuXuat_NGAY ON dbo.PhieuXuat(NGAY DESC, MAPX DESC) INCLUDE (HOTENKH, MANV);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_CTPX_MAVT' AND object_id = OBJECT_ID(N'dbo.CTPX'))
+    CREATE NONCLUSTERED INDEX IX_CTPX_MAVT ON dbo.CTPX(MAVT) INCLUDE (MAPX, SOLUONG, DONGIA);
+GO
+
+PRINT N'  [OK] Đã tạo toàn bộ các Performance Indexes.';
+GO
+
 PRINT N'===========================================================';
 PRINT N'>>> KHỞI TẠO BỘ CƠ SỞ DỮ LIỆU QLVT THÀNH CÔNG 100%! <<<';
 PRINT N'===========================================================';

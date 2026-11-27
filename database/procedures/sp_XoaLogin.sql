@@ -1,12 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_XoaLogin.sql
--- Mô tả: Xóa tài khoản đăng nhập SQL Server và thu hồi toàn bộ quyền liên kết.
---         Tối ưu: Kiểm tra điều kiện nhẹ (sa, self-delete) trước khi đọc bảng hệ thống,
---         dùng SUSER_SID() và IS_ROLEMEMBER() bỏ subquery lồng nhiều cấp.
--- Tham chiếu: De.md Mục II.3.1, Rule 04, PhanTichNghiepVu.md UC05
--- ====================================================================================
-
 USE QLVT;
 GO
 

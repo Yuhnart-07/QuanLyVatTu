@@ -1,11 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_NhanVien_Update.sql
--- Mô tả: Cập nhật thông tin hồ sơ nhân viên
--- Tham chiếu: De.md Mục II.1.1, Rule.md mục 6 & 9, PhanTichNghiepVu.md BR01
--- Ràng buộc: BR01 - Lương tối thiểu 5,000,000 VNĐ
--- ====================================================================================
-
 USE QLVT;
 GO
 

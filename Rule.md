@@ -6,6 +6,7 @@
 
 * **Frontend:** EJS Template Engine + CSS thuần + Tailwind CSS.
 * **Backend:** Node.js + Express.js framework.
+* **Validation:** Joi library (Schema-based Request Validator Middleware).
 * **Database:** Microsoft SQL Server.
 * **Database Access:** 100% thông qua Stored Procedure (SP).
 * **Đóng gói & Chạy hệ thống:** Docker & Docker Compose.
@@ -148,8 +149,43 @@ Stored Procedure / Database Validation
 
 ### Lớp 2: Backend Validator — Middleware (Chạy trước Controller)
 * Đặt tại `server/validators/` và nạp vào Route như một middleware trước khi chuyển giao đến Controller.
-* Kiểm tra: thiếu trường bắt buộc, sai kiểu dữ liệu, sai định dạng, giá trị âm.
-* Nếu vi phạm: Trả ngay mã lỗi **HTTP 400 Bad Request**, ngắt luồng không đi tiếp vào Controller/Service.
+* **Thư viện chuẩn hóa:** Toàn bộ hệ thống sử dụng thư viện **`Joi`** (`joi`) với phương thức `.messages({...})` để định nghĩa quy tắc kiểm tra và thông báo lỗi tiếng Việt trực quan.
+* Kiểm tra: thiếu trường bắt buộc, sai kiểu dữ liệu, sai định dạng, giá trị âm, giới hạn ký tự/độ dài mảng.
+* **Chuẩn phản hồi lỗi:** Khi vi phạm, ngắt luồng ngay tại cửa ngõ và trả về mã lỗi **HTTP 400 Bad Request** với cấu trúc JSON chuẩn:
+  ```json
+  {
+    "success": false,
+    "errorCode": "INVALID_TENVT",
+    "message": "Nội dung lỗi chi tiết từ error.details[0].message"
+  }
+  ```
+* **Mã nguồn Validator mẫu chuẩn (100% đồng bộ toàn dự án):**
+  ```javascript
+  const Joi = require('joi');
+  const { validateWithSchema } = require('./joiHelper');
+
+  const FIELD_ERROR_CODES = {
+    tenvt: 'INVALID_TENVT'
+  };
+
+  module.exports.validateCreate = (req, res, next) => {
+    const schema = Joi.object({
+      tenvt: Joi.string()
+        .trim()
+        .required()
+        .messages({
+          'string.empty': 'Vui lòng nhập tên vật tư!',
+          'any.required': 'Vui lòng nhập tên vật tư!'
+        })
+    }).unknown(true);
+
+    const { ok, value } = validateWithSchema(schema, req.body, res, FIELD_ERROR_CODES);
+    if (!ok) return;
+
+    req.body = value;
+    next();
+  };
+  ```
 
 ### Lớp 3: Stored Procedure / Database Validation (Bảo vệ tính toàn vẹn)
 * Là chốt chặn bảo mật cuối cùng để phòng ngừa request gọi trực tiếp qua Postman hoặc công cụ ngoài.
