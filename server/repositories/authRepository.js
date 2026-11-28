@@ -3,8 +3,7 @@
 // Tầng truy xuất CSDL duy nhất cho xác thực
 // Kết nối SQL Server trực tiếp bằng username/password người dùng nhập,
 // sau đó mới gọi Stored Procedure trên chính kết nối đó.
-// Tham chiếu: Rule.md mục 9, 12 & Rule 04
-// SP: sp_XacThucTaiKhoan, sp_DoiMatKhau, sp_NhatKyMatKhau_GetByUsername
+
 // =======================================================
 
 const { getPool, connectWithCredentials, sql } = require('../config/database');

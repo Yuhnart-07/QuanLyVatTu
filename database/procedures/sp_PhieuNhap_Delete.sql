@@ -49,24 +49,17 @@ BEGIN
         -- Hoàn tác trừ tồn kho (Quy tắc 1: lọc CTPN theo @MAPN trước khi kết)
         UPDATE vt
         SET vt.Soluongton = vt.Soluongton - ct.SOLUONG
-        FROM dbo.Vattu vt
+        FROM dbo.Vattu vt WITH (INDEX = PK_Vattu)
         INNER JOIN (
             SELECT MAVT, SOLUONG
             FROM dbo.CTPN
             WHERE MAPN = @MAPN
         ) ct ON vt.MAVT = ct.MAVT;
 
-<<<<<<< HEAD
-        -- 2. Xóa chi tiết CTPN (không trừ tồn kho để tránh lệch tồn đang quản lý ở Đơn đặt hàng)
-        DELETE FROM dbo.CTPN WHERE MAPN = @MAPN;
-
-        -- 3. Xóa phiếu Master PhieuNhap
-=======
         -- Xóa chi tiết CTPN
         DELETE FROM dbo.CTPN WHERE MAPN = @MAPN;
 
         -- Xóa phiếu Master PhieuNhap
->>>>>>> origin/Phuc
         DELETE FROM dbo.PhieuNhap WHERE MAPN = @MAPN;
 
         COMMIT TRANSACTION;

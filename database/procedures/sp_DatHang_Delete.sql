@@ -2,8 +2,7 @@
 -- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
 -- File: sp_DatHang_Delete.sql
 -- Mô tả: Xóa đơn đặt hàng và toàn bộ chi tiết liên quan (có kiểm tra ràng buộc nhập kho).
---         Tối ưu: Đọc CTDDH đúng 1 lần vào biến bảng @OldCT theo PK_CTDDH,
---         dùng Index Hint PK_DatHang, PK_CTDDH, PK_Vattu.
+--         Tối ưu: Dùng Index Hint PK_DatHang, PK_CTDDH (không tác động Vattu.Soluongton theo BR07).
 -- Tham chiếu: De.md Mục II.1.3, Rule.md mục 10, PhanTichNghiepVu.md BR11
 -- Ràng buộc: Không được xóa đơn đặt hàng nếu đã phát sinh phiếu nhập kho trong PhieuNhap
 -- ====================================================================================
@@ -39,33 +38,7 @@ BEGIN
         IF EXISTS (SELECT 1 FROM dbo.PhieuNhap WHERE MasoDDH = @MasoDDH)
             THROW 50001, N'Không thể xóa đơn đặt hàng này vì đã phát sinh phiếu nhập kho.', 1;
 
-        -- 3. Chọn/chiếu trước chi tiết cũ đúng 1 lần theo PK_CTDDH để check âm kho & hoàn tác tồn
-        DECLARE @OldCT TABLE (
-            MAVT    NCHAR(4) NOT NULL PRIMARY KEY,
-            SOLUONG INT      NOT NULL
-        );
-
-        INSERT INTO @OldCT (MAVT, SOLUONG)
-        SELECT MAVT, SOLUONG
-        FROM dbo.CTDDH WITH (INDEX = PK_CTDDH)
-        WHERE MasoDDH = @MasoDDH;
-
-        -- 4. Kiểm tra an toàn tồn kho trước khi hoàn tác trừ tồn (dùng PK_Vattu)
-        IF EXISTS (
-            SELECT 1
-            FROM @OldCT o
-            INNER JOIN dbo.Vattu vt WITH (INDEX = PK_Vattu) ON vt.MAVT = o.MAVT
-            WHERE vt.Soluongton < o.SOLUONG
-        )
-            THROW 50001, N'Không thể xóa đơn đặt hàng vì số lượng tồn kho hiện tại không đủ để hoàn tác.', 1;
-
-        -- 5. Hoàn tác trừ số lượng tồn kho Vattu theo PK_Vattu
-        UPDATE vt
-        SET vt.Soluongton = vt.Soluongton - o.SOLUONG
-        FROM dbo.Vattu vt WITH (INDEX = PK_Vattu)
-        INNER JOIN @OldCT o ON vt.MAVT = o.MAVT;
-
-        -- 6. Xóa chi tiết (PK_CTDDH) và chứng từ cha (PK_DatHang)
+        -- 3. Xóa chi tiết (PK_CTDDH) và chứng từ cha (PK_DatHang)
         DELETE ct
         FROM dbo.CTDDH ct WITH (INDEX = PK_CTDDH)
         WHERE ct.MasoDDH = @MasoDDH;

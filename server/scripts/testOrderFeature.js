@@ -139,7 +139,7 @@ async function runTests() {
     assert(errDuplicatePK && (errDuplicatePK.number === 50001 || errDuplicatePK.message.includes('đã tồn tại')),
       'sp_DatHang_Create chặn tạo đơn khi trùng khóa chính MasoDDH (DDH00001)');
 
-    // Test 2.2: sp_DatHang_Create chặn khi vật tư không tồn tại trong bảng Vattu
+    // Test 2.2: sp_DatHang_Create bị khóa ngoại FK_CTDDH_Vattu chặn khi vật tư không tồn tại trong bảng Vattu
     let errNonExistVT = null;
     try {
       await pool.request()
@@ -152,8 +152,8 @@ async function runTests() {
     } catch (e) {
       errNonExistVT = e;
     }
-    assert(errNonExistVT && (errNonExistVT.number === 50001 || errNonExistVT.message.includes('không tồn tại')),
-      'sp_DatHang_Create chặn tạo đơn khi vật tư không tồn tại trong danh mục (VTZZ)');
+    assert(errNonExistVT && (errNonExistVT.number === 547 || errNonExistVT.number === 50001),
+      'sp_DatHang_Create chặn tạo đơn (lỗi FK 547) khi vật tư không tồn tại trong danh mục (VTZZ)');
 
     // Dọn dẹp đơn TESTDD01 nếu còn sót từ lần chạy trước
     await pool.request().query("DELETE FROM dbo.CTDDH WHERE MasoDDH = 'TESTDD01'; DELETE FROM dbo.DatHang WHERE MasoDDH = 'TESTDD01';");
@@ -429,9 +429,9 @@ async function runTests() {
       'getUndoState trả về canUndo=true khi session có thao tác lưu vết');
 
     // -------------------------------------------------------------
-    // TEST SUITE 7: CẬP NHẬT TỒN KHO VẬT TƯ (Soluongton) & CHỐNG ÂM KHO
+    // TEST SUITE 7: TỒN KHO CHỈ CẬP NHẬT TẠI PHIẾU NHẬP (CHUẨN BR07)
     // -------------------------------------------------------------
-    console.log('\n👉 [7/7] Kiểm thử Cập nhật Tồn kho (Vattu.Soluongton) & Hướng 2 với Phiếu nhập...');
+    console.log('\n👉 [7/7] Kiểm thử Tồn kho (Vattu.Soluongton) chuẩn tài liệu gốc (BR07)...');
 
     const getStock = async (mavt) => {
       const res = await pool.request()
@@ -451,7 +451,7 @@ async function runTests() {
     const initVT01 = await getStock('VT01');
     const initVT02 = await getStock('VT02');
 
-    // Test 7.1: Tạo đơn đặt hàng 10 VT01 -> Soluongton VT01 tăng +10
+    // Test 7.1: Tạo đơn đặt hàng 10 VT01 -> Soluongton VT01 KHÔNG thay đổi
     await orderService.createOrder({
       masoDDH: 'TESTST01',
       ngay: '2026-11-27',
@@ -460,10 +460,34 @@ async function runTests() {
       details: [{ mavt: 'VT01', soluong: 10, dongia: 85000 }]
     }, mockSession);
 
-    assert((await getStock('VT01')) === initVT01 + 10,
-      `sp_DatHang_Create tăng tồn kho VT01 thêm +10 (${initVT01} -> ${initVT01 + 10})`);
+    assert((await getStock('VT01')) === initVT01,
+      `sp_DatHang_Create KHÔNG làm thay đổi tồn kho VT01 (giữ nguyên ${initVT01})`);
 
-    // Test 7.2: Lập Phiếu nhập một phần rồi nhập đủ kiểm tra chuyển đổi 3 trạng thái & không cộng trùng tồn kho (Hướng 2)
+    // Test 7.2: Sửa, Undo, Xóa đơn đặt hàng (chưa có phiếu nhập) -> Soluongton KHÔNG thay đổi
+    await orderService.updateOrder('TESTST01', {
+      ngay: '2026-11-27',
+      nhaCC: 'NCC Kiểm Tra Tồn',
+      details: [
+        { mavt: 'VT01', soluong: 25, dongia: 85000 },
+        { mavt: 'VT02', soluong: 15, dongia: 16000 }
+      ]
+    }, mockSession);
+    assert((await getStock('VT01')) === initVT01 && (await getStock('VT02')) === initVT02,
+      'sp_DatHang_Update KHÔNG làm thay đổi tồn kho VT01 & VT02');
+
+    await orderService.undoOrder(mockSession);
+    assert((await getStock('VT01')) === initVT01 && (await getStock('VT02')) === initVT02,
+      'Undo UPDATE Đơn đặt hàng giữ nguyên tồn kho');
+
+    await orderService.deleteOrder('TESTST01', mockSession);
+    assert((await getStock('VT01')) === initVT01,
+      'sp_DatHang_Delete KHÔNG làm thay đổi tồn kho VT01');
+
+    await orderService.undoOrder(mockSession);
+    assert((await getStock('VT01')) === initVT01,
+      'Undo DELETE Đơn đặt hàng giữ nguyên tồn kho VT01');
+
+    // Test 7.3: Lập Phiếu nhập 4/10 -> Soluongton VT01 tăng +4 & TRANG_THAI_NHAP = NHAP_MOT_PHAN
     await pool.request()
       .input('MAPN', sql.NChar(8), 'TESTPN99')
       .input('MasoDDH', sql.NVarChar(8), 'TESTST01')
@@ -472,9 +496,10 @@ async function runTests() {
       .execute('dbo.sp_PhieuNhap_Create');
 
     const stPartial = await orderRepository.getById('TESTST01');
-    assert(stPartial && stPartial.TRANG_THAI_NHAP === 'NHAP_MOT_PHAN' && (await getStock('VT01')) === initVT01 + 10,
-      'Nhập 4/10 -> TRANG_THAI_NHAP = NHAP_MOT_PHAN và tồn kho VT01 không bị cộng trùng');
+    assert(stPartial && stPartial.TRANG_THAI_NHAP === 'NHAP_MOT_PHAN' && (await getStock('VT01')) === initVT01 + 4,
+      `sp_PhieuNhap_Create (4/10) tăng tồn kho VT01 lên +4 (${initVT01} -> ${initVT01 + 4}) & trạng thái NHAP_MOT_PHAN`);
 
+    // Test 7.4: Lập tiếp Phiếu nhập 6/10 -> Soluongton VT01 tăng tổng +10 & TRANG_THAI_NHAP = DA_NHAP_DU
     await pool.request()
       .input('MAPN', sql.NChar(8), 'TESTPN98')
       .input('MasoDDH', sql.NVarChar(8), 'TESTST01')
@@ -484,80 +509,40 @@ async function runTests() {
 
     const stFull = await orderRepository.getById('TESTST01');
     assert(stFull && stFull.TRANG_THAI_NHAP === 'DA_NHAP_DU' && (await getStock('VT01')) === initVT01 + 10,
-      'Nhập tiếp 6/10 -> TRANG_THAI_NHAP = DA_NHAP_DU và tồn kho VT01 vẫn chuẩn +10');
+      `sp_PhieuNhap_Create (6/10) tăng tồn kho VT01 lên tổng +10 (${initVT01} -> ${initVT01 + 10}) & trạng thái DA_NHAP_DU`);
 
-    // Xóa 2 phiếu nhập test không trừ nhầm tồn kho
-    await pool.request().input('MAPN', sql.NChar(8), 'TESTPN98').execute('dbo.sp_PhieuNhap_Delete');
-    await pool.request().input('MAPN', sql.NChar(8), 'TESTPN99').execute('dbo.sp_PhieuNhap_Delete');
-
-    const stBackToEmpty = await orderRepository.getById('TESTST01');
-    assert(stBackToEmpty && stBackToEmpty.TRANG_THAI_NHAP === 'CHUA_NHAP' && (await getStock('VT01')) === initVT01 + 10,
-      'Xóa phiếu nhập -> TRANG_THAI_NHAP quay về CHUA_NHAP và không trừ nhầm tồn kho');
-
-    // Test 7.3: Cập nhật đơn TESTST01 (VT01: 10 -> 4, thêm VT02: 15) -> VT01 tăng +4, VT02 tăng +15 so với ban đầu
-    await orderService.updateOrder('TESTST01', {
-      ngay: '2026-11-27',
-      nhaCC: 'NCC Kiểm Tra Tồn',
-      details: [
-        { mavt: 'VT01', soluong: 4, dongia: 85000 },
-        { mavt: 'VT02', soluong: 15, dongia: 16000 }
-      ]
-    }, mockSession);
-
-    assert((await getStock('VT01')) === initVT01 + 4 && (await getStock('VT02')) === initVT02 + 15,
-      'sp_DatHang_Update điều chỉnh tồn kho chính xác theo chênh lệch ròng (VT01: +4, VT02: +15)');
-
-    // Test 7.4: Undo UPDATE -> tồn kho quay về (+10 VT01, +0 VT02)
-    await orderService.undoOrder(mockSession);
-    assert((await getStock('VT01')) === initVT01 + 10 && (await getStock('VT02')) === initVT02,
-      'Undo UPDATE khôi phục tồn kho chính xác về trạng thái trước sửa');
-
-    // Test 7.5: Chặn UPDATE & DELETE khi tồn kho hiện tại không đủ hoàn tác (tránh âm kho)
+    // Test 7.5: Chặn xóa Phiếu nhập khi tồn kho không đủ hoàn tác (tránh âm kho)
     await pool.request()
       .input('MAVT', sql.NChar(4), 'VT01')
-      .query('UPDATE dbo.Vattu SET Soluongton = 3 WHERE MAVT = @MAVT');
+      .query('UPDATE dbo.Vattu SET Soluongton = 2 WHERE MAVT = @MAVT');
 
-    let errUpdateNegativeStock = null;
+    let errDeletePN = null;
     try {
-      await orderRepository.update('TESTST01', {
-        ngay: '2026-11-27',
-        nhaCC: 'NCC Kiểm Tra Tồn',
-        details: [{ mavt: 'VT01', soluong: 5, dongia: 85000 }] // Delta = -5, tồn hiện tại 3 -> 3 - 5 = -2 < 0
-      });
+      await pool.request().input('MAPN', sql.NChar(8), 'TESTPN98').execute('dbo.sp_PhieuNhap_Delete');
     } catch (e) {
-      errUpdateNegativeStock = e;
+      errDeletePN = e;
     }
-    assert(errUpdateNegativeStock && errUpdateNegativeStock.number === 50001 && (await getStock('VT01')) === 3,
-      'sp_DatHang_Update chặn điều chỉnh giảm gây âm kho và rollback nguyên vẹn');
+    assert(errDeletePN && errDeletePN.number === 50001 && (await getStock('VT01')) === 2,
+      'sp_PhieuNhap_Delete chặn xóa phiếu nhập khi tồn kho không đủ hoàn tác (tránh âm kho)');
 
-    let errDeleteNegativeStock = null;
-    try {
-      await orderRepository.delete('TESTST01'); // Cần trừ 10 nhưng tồn chỉ còn 3
-    } catch (e) {
-      errDeleteNegativeStock = e;
-    }
-    assert(errDeleteNegativeStock && errDeleteNegativeStock.number === 50001 && (await getStock('VT01')) === 3,
-      'sp_DatHang_Delete chặn xóa đơn khi tồn kho không đủ để hoàn tác');
-
-    // Khôi phục lại tồn kho VT01 trước khi xóa sạch TESTST01
+    // Khôi phục tồn kho để kiểm tra xóa hoàn tác phiếu nhập
     await pool.request()
       .input('MAVT', sql.NChar(4), 'VT01')
       .input('SL', sql.Int, initVT01 + 10)
       .query('UPDATE dbo.Vattu SET Soluongton = @SL WHERE MAVT = @MAVT');
 
-    // Test 7.6: Xóa đơn TESTST01 và Undo DELETE -> tồn kho trừ rồi cộng lại chính xác
-    await orderService.deleteOrder('TESTST01', mockSession);
-    assert((await getStock('VT01')) === initVT01,
-      'sp_DatHang_Delete trừ hoàn tác tồn kho VT01 về đúng giá trị ban đầu');
+    // Test 7.6: Xóa 2 phiếu nhập -> tồn kho VT01 trừ hoàn tác về ban đầu & trạng thái quay về CHUA_NHAP
+    await pool.request().input('MAPN', sql.NChar(8), 'TESTPN98').execute('dbo.sp_PhieuNhap_Delete');
+    await pool.request().input('MAPN', sql.NChar(8), 'TESTPN99').execute('dbo.sp_PhieuNhap_Delete');
 
-    await orderService.undoOrder(mockSession);
-    assert((await getStock('VT01')) === initVT01 + 10,
-      'Undo DELETE cộng lại tồn kho VT01 chính xác');
+    const stBackToEmpty = await orderRepository.getById('TESTST01');
+    assert(stBackToEmpty && stBackToEmpty.TRANG_THAI_NHAP === 'CHUA_NHAP' && (await getStock('VT01')) === initVT01,
+      `sp_PhieuNhap_Delete trừ hoàn tác tồn kho VT01 về đúng ${initVT01} & trạng thái quay về CHUA_NHAP`);
 
-    // Dọn sạch TESTST01 qua SP để trả lại tồn kho ban đầu
+    // Dọn sạch TESTST01
     await orderRepository.delete('TESTST01');
     assert((await getStock('VT01')) === initVT01 && (await getStock('VT02')) === initVT02,
-      'Sau khi dọn dẹp TESTST01, tồn kho VT01 và VT02 trở về nguyên trạng ban đầu');
+      'Sau khi dọn dẹp TESTST01, tồn kho VT01 và VT02 giữ nguyên trạng ban đầu');
 
     console.log('\n===============================================================');
     console.log(`🎉 TỔNG KẾT: ĐẠT ${passedTests}/${totalTests} KIỂM THỬ (${Math.round(passedTests/totalTests*100)}% SUCCESS)`);

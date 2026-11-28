@@ -129,17 +129,11 @@ BEGIN
         SELECT @MAPN, mavt, soluong, dongia
         FROM @ChiTietTable;
 
-<<<<<<< HEAD
-        -- Lưu ý (Hướng 2): Tồn kho Vattu.Soluongton đã được cộng khi lập Đơn đặt hàng, không cộng trùng tại Phiếu nhập.
-
-        DROP TABLE #TempDetails;
-=======
-        -- 2.3 Tự động CẬP NHẬT TĂNG TỒN KHO Vattu (RULE_RECEIPT_004)
-        UPDATE dbo.Vattu
-        SET Soluongton = dbo.Vattu.Soluongton + t.soluong
-        FROM dbo.Vattu
-        INNER JOIN @ChiTietTable t ON dbo.Vattu.MAVT = t.mavt;
->>>>>>> origin/Phuc
+        -- 2.3 Tự động CẬP NHẬT TĂNG TỒN KHO Vattu theo PK_Vattu (BR07)
+        UPDATE vt
+        SET vt.Soluongton = vt.Soluongton + t.soluong
+        FROM dbo.Vattu vt WITH (INDEX = PK_Vattu)
+        INNER JOIN @ChiTietTable t ON vt.MAVT = t.mavt;
 
         COMMIT TRANSACTION;
     END TRY

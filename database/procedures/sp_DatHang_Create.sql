@@ -41,11 +41,8 @@ BEGIN
         IF EXISTS (SELECT 1 FROM dbo.DatHang WITH (INDEX = PK_DatHang) WHERE MasoDDH = @MasoDDH)
             THROW 50001, N'Mã số đơn đặt hàng đã tồn tại trong hệ thống.', 1;
 
-        -- 2. Kiểm tra nhân viên lập đơn tồn tại (dùng PK_Nhanvien)
-        IF NOT EXISTS (SELECT 1 FROM dbo.Nhanvien WITH (INDEX = PK_Nhanvien) WHERE MANV = @MANV)
-            THROW 50001, N'Nhân viên lập đơn không tồn tại trong hệ thống.', 1;
-
-        -- 3. Parse JSON vào biến bảng @CTDDH (1 lần đọc OPENJSON, dùng @@ROWCOUNT check rỗng)
+        -- 2. Parse JSON vào biến bảng @CTDDH (tính hợp lệ & không rỗng đã kiểm ở orderValidator.js;
+        --    tính tồn tại MANV & MAVT được bảo vệ bởi FK_DatHang_NhanVien và FK_CTDDH_Vattu)
         DECLARE @CTDDH TABLE (
             mavt    NCHAR(4) NOT NULL PRIMARY KEY,
             soluong INT      NOT NULL,
@@ -64,22 +61,7 @@ BEGIN
             dongia  FLOAT    '$.dongia'
         );
 
-        IF @@ROWCOUNT = 0
-            THROW 50001, N'Đơn đặt hàng phải có ít nhất 1 mặt hàng chi tiết.', 1;
-
-        -- 4. Kiểm tra tất cả vật tư tồn tại trong bảng Vattu (dùng PK_Vattu)
-        IF EXISTS (
-            SELECT 1
-            FROM @CTDDH t
-            WHERE NOT EXISTS (
-                SELECT 1
-                FROM dbo.Vattu vt WITH (INDEX = PK_Vattu)
-                WHERE vt.MAVT = t.mavt
-            )
-        )
-            THROW 50001, N'Có mặt hàng không tồn tại trong danh mục vật tư.', 1;
-
-        -- 5. Ghi Master DatHang & Details CTDDH
+        -- 3. Ghi Master DatHang & Details CTDDH
         INSERT INTO dbo.DatHang (MasoDDH, NGAY, NhaCC, MANV)
         VALUES (@MasoDDH, @NGAY, @NhaCC, @MANV);
 
@@ -87,13 +69,7 @@ BEGIN
         SELECT @MasoDDH, mavt, soluong, dongia
         FROM @CTDDH;
 
-        -- 6. Tự động tăng số lượng tồn kho Vattu theo PK_Vattu
-        UPDATE vt
-        SET vt.Soluongton = vt.Soluongton + t.soluong
-        FROM dbo.Vattu vt WITH (INDEX = PK_Vattu)
-        INNER JOIN @CTDDH t ON vt.MAVT = t.mavt;
-
-        -- 7. Tổng hợp kết quả trả về từ @CTDDH (khử phép JOIN lại DatHang & 2 subquery)
+        -- 4. Tổng hợp kết quả trả về từ @CTDDH (khử phép JOIN lại DatHang & 2 subquery)
         DECLARE @SoMatHang INT;
         DECLARE @TongTien FLOAT;
 

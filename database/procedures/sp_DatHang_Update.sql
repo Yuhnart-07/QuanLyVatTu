@@ -85,54 +85,8 @@ BEGIN
                 dongia  FLOAT    '$.dongia'
             );
 
-            IF @@ROWCOUNT = 0
-                THROW 50001, N'Đơn đặt hàng phải có ít nhất 1 mặt hàng chi tiết.', 1;
-
-            -- Kiểm tra vật tư tồn tại trong bảng Vattu theo PK_Vattu
-            IF EXISTS (
-                SELECT 1
-                FROM @CTDDH_New t
-                WHERE NOT EXISTS (
-                    SELECT 1
-                    FROM dbo.Vattu vt WITH (INDEX = PK_Vattu)
-                    WHERE vt.MAVT = t.mavt
-                )
-            )
-                THROW 50001, N'Có mặt hàng không tồn tại trong danh mục vật tư.', 1;
-
-            -- Chọn/chiếu trước chi tiết cũ theo PK_CTDDH rồi tính chênh lệch tồn kho (Moi - Cu)
-            DECLARE @StockDelta TABLE (
-                MAVT  NCHAR(4) NOT NULL PRIMARY KEY,
-                Delta INT      NOT NULL
-            );
-
-            INSERT INTO @StockDelta (MAVT, Delta)
-            SELECT
-                COALESCE(n.mavt, o.MAVT) AS MAVT,
-                ISNULL(n.soluong, 0) - ISNULL(o.SOLUONG, 0) AS Delta
-            FROM (
-                SELECT MAVT, SOLUONG
-                FROM dbo.CTDDH WITH (INDEX = PK_CTDDH)
-                WHERE MasoDDH = @MasoDDH
-            ) o
-            FULL OUTER JOIN @CTDDH_New n ON o.MAVT = n.mavt
-            WHERE ISNULL(n.soluong, 0) - ISNULL(o.SOLUONG, 0) <> 0;
-
-            -- Kiểm tra chống âm kho theo PK_Vattu
-            IF EXISTS (
-                SELECT 1
-                FROM @StockDelta d
-                INNER JOIN dbo.Vattu vt WITH (INDEX = PK_Vattu) ON vt.MAVT = d.MAVT
-                WHERE vt.Soluongton + d.Delta < 0
-            )
-                THROW 50001, N'Không thể cập nhật đơn đặt hàng vì số lượng tồn kho hiện tại không đủ để điều chỉnh giảm.', 1;
-
-            UPDATE vt
-            SET vt.Soluongton = vt.Soluongton + d.Delta
-            FROM dbo.Vattu vt WITH (INDEX = PK_Vattu)
-            INNER JOIN @StockDelta d ON vt.MAVT = d.MAVT;
-
-            -- Thay thế chi tiết cũ bằng chi tiết mới theo PK_CTDDH
+            -- Thay thế chi tiết cũ bằng chi tiết mới theo PK_CTDDH;
+            -- tính tồn tại MAVT được bảo vệ bởi FK_CTDDH_Vattu khi INSERT vào CTDDH.
             DELETE ct
             FROM dbo.CTDDH ct WITH (INDEX = PK_CTDDH)
             WHERE ct.MasoDDH = @MasoDDH;
