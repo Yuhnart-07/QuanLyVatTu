@@ -1,3 +1,17 @@
+<<<<<<< HEAD
+=======
+-- ====================================================================================
+-- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
+-- File: sp_PhieuNhap_Create.sql
+-- Mô tả: Lập phiếu nhập kho Master-Detail (RULE 01 & RULE 02 & RULE 03)
+--         Sử dụng OPENJSON(@ChiTietJSON) và Transaction nguyên tử.
+--         Kiểm soát: Số lượng nhập <= Số lượng đặt còn lại của đơn hàng.
+--         (Tồn kho Vattu.Soluongton được cập nhật tại Đơn đặt hàng theo Hướng 2, không cộng trùng ở Phiếu nhập)
+-- Người phụ trách: Thành viên 2 (Nhập kho)
+-- Tham chiếu: Rule.md mục 10, docs/01-SYSTEM_RULES.md, docs/03-BUSINESS_MODULES.md
+-- ====================================================================================
+
+>>>>>>> origin/Phuc
 USE QLVT;
 GO
 
@@ -129,11 +143,15 @@ BEGIN
         SELECT @MAPN, mavt, soluong, dongia
         FROM @ChiTietTable;
 
+<<<<<<< HEAD
         -- 2.3 Tự động CẬP NHẬT TĂNG TỒN KHO Vattu theo PK_Vattu (BR07)
         UPDATE vt
         SET vt.Soluongton = vt.Soluongton + t.soluong
         FROM dbo.Vattu vt WITH (INDEX = PK_Vattu)
         INNER JOIN @ChiTietTable t ON vt.MAVT = t.mavt;
+=======
+        -- Lưu ý (Hướng 2): Tồn kho Vattu.Soluongton đã được cộng khi lập Đơn đặt hàng, không cộng trùng tại Phiếu nhập.
+>>>>>>> origin/Phuc
 
         COMMIT TRANSACTION;
     END TRY

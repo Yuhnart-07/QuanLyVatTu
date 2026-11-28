@@ -3,15 +3,15 @@
 <!-- Tham chiếu: Rule.md, docs/01-SYSTEM_RULES.md, docs/03-BUSINESS_MODULES.md -->
 
 <%
-  let totalReceipts = (typeof receipts !== 'undefined' && receipts) ? receipts.length : 0;
-  let totalValue = 0;
-  let uniqueOrders = new Set();
-  if (typeof receipts !== 'undefined' && receipts) {
-    receipts.forEach(r => {
-      totalValue += Number(r.TongTien) || 0;
-      if (r.MasoDDH) uniqueOrders.add(r.MasoDDH.trim());
-    });
-  }
+  const _receiptSummary = (typeof summary !== 'undefined' && summary) ? summary : null;
+  const _fallbackList = (typeof receipts !== 'undefined' && receipts) ? receipts : [];
+  const totalReceipts = _receiptSummary ? Number(_receiptSummary.totalRecords || 0) : _fallbackList.length;
+  const totalValue = _receiptSummary
+    ? Number(_receiptSummary.totalValue || 0)
+    : _fallbackList.reduce((sum, r) => sum + (Number(r.TongTien) || 0), 0);
+  const uniqueOrdersCount = _receiptSummary
+    ? Number(_receiptSummary.uniqueOrders || 0)
+    : new Set(_fallbackList.map(r => (r.MasoDDH || '').trim()).filter(Boolean)).size;
 %>
 
 <div class="space-y-5">
@@ -75,7 +75,7 @@
       <div>
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Số Đơn Hàng Đã Nhập</div>
         <div class="text-2xl font-bold font-mono text-indigo-600 mt-1" id="statUniqueOrders">
-          <%= uniqueOrders.size %>
+          <%= uniqueOrdersCount %>
         </div>
       </div>
       <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl">
@@ -87,10 +87,10 @@
   <!-- 3. THẺ CARD CHÍNH CHỨA BẢNG DỮ LIỆU & BỘ LỌC -->
   <div class="sapo-card overflow-hidden">
     
-    <!-- Thanh tìm kiếm Regex theo trường & Bộ lọc nhiều trường -->
+    <!-- Thanh tìm kiếm & Bộ lọc nhiều trường gọi Stored Procedure phía máy chủ -->
     <div class="p-4 border-b border-slate-100 space-y-3 bg-slate-50/40">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-1 flex-wrap sm:flex-nowrap items-center gap-2 min-w-[260px] max-w-2xl">
+        <form onsubmit="event.preventDefault(); handleSearchSubmit();" class="flex flex-1 flex-wrap sm:flex-nowrap items-center gap-2 min-w-[260px] max-w-3xl">
           <select
             id="receiptSearchField"
             aria-label="Phạm vi trường tìm kiếm"
@@ -109,11 +109,20 @@
             <input 
               type="text" 
               id="receiptSearchInput"
-              placeholder="Tìm theo mã PN, mã DDH, nhà cung cấp, nhân viên, ngày..." 
+              placeholder="Nhập từ khóa theo trường đã chọn rồi bấm Tìm kiếm..." 
               class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0088ff] focus:ring-1 focus:ring-[#0088ff]"
             >
           </div>
-        </div>
+
+          <button
+            type="submit"
+            id="btnSearchReceipts"
+            class="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-[#0088ff] text-white hover:bg-[#0070d6] transition flex items-center justify-center space-x-1.5 shrink-0"
+          >
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <span>Tìm kiếm</span>
+          </button>
+        </form>
 
         <div class="flex items-center space-x-2 text-xs text-slate-500">
           <span>Click vào dòng để xem chi tiết đầy đủ</span>
@@ -129,6 +138,11 @@
             class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#0088ff]"
           >
             <option value="">Tất cả nhà cung cấp</option>
+            <% if (typeof filterOptions !== 'undefined' && filterOptions && Array.isArray(filterOptions.suppliers)) { %>
+              <% filterOptions.suppliers.forEach(s => { %>
+                <option value="<%= s %>"><%= s %></option>
+              <% }) %>
+            <% } %>
           </select>
         </div>
 
@@ -139,6 +153,11 @@
             class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-[#0088ff]"
           >
             <option value="">Tất cả nhân viên</option>
+            <% if (typeof filterOptions !== 'undefined' && filterOptions && Array.isArray(filterOptions.employees)) { %>
+              <% filterOptions.employees.forEach(emp => { %>
+                <option value="<%= emp.MANV %>"><%= emp.HoTenNV || ('Mã NV: ' + emp.MANV) %></option>
+              <% }) %>
+            <% } %>
           </select>
         </div>
 
@@ -246,10 +265,15 @@
 
 </div>
 
-<!-- Dữ liệu ban đầu phục vụ phân trang và làm mới giao diện tức thì -->
+<!-- Dữ liệu ban đầu từ Stored Procedure sp_PhieuNhap_Search -->
 <script>
-  window.INITIAL_RECEIPTS = <%- JSON.stringify(receipts || []) %>;
+  window.INITIAL_RECEIPT_STATE = <%- JSON.stringify({
+    receipts: receipts || [],
+    summary: summary || null,
+    pagination: pagination || null,
+    filterOptions: filterOptions || null
+  }) %>;
 </script>
 
 <!-- Nạp file JavaScript xử lý riêng cho nghiệp vụ Phiếu Nhập Kho -->
-<script src="/js/receipts.js?v=20261126"></script>
+<script src="/js/receipts.js?v=20261127"></script>

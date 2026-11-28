@@ -17,6 +17,17 @@ function resolveReceiptErrorCode(detail) {
   return 'VALIDATION_ERROR';
 }
 
+function resolveSearchErrorCode(detail) {
+  const path = detail.path || [];
+  if (path[0] === 'searchField') return 'INVALID_SEARCH_FIELD';
+  if (path[0] === 'q') return 'INVALID_SEARCH_QUERY';
+  if (path[0] === 'manv') return 'INVALID_MANV';
+  if (path[0] === 'fromDate' || path[0] === 'toDate') return 'INVALID_DATE_FILTER';
+  if (path[0] === 'page') return 'INVALID_PAGE';
+  if (path[0] === 'pageSize') return 'INVALID_PAGE_SIZE';
+  return 'VALIDATION_ERROR';
+}
+
 module.exports.validateCreate = (req, res, next) => {
   // RULE 03: Loại bỏ hoàn toàn manv từ client
   delete req.body.manv;
@@ -93,5 +104,90 @@ module.exports.validateCreate = (req, res, next) => {
   if (!ok) return;
 
   req.body = value;
+  next();
+};
+
+module.exports.validateSearchQuery = (req, res, next) => {
+  const schema = Joi.object({
+    searchField: Joi.string()
+      .trim()
+      .valid('all', 'MAPN', 'MasoDDH', 'NhaCC', 'HoTenNV', 'NGAY')
+      .default('all')
+      .messages({
+        'any.only': 'Phạm vi trường tìm kiếm không hợp lệ!'
+      }),
+    q: Joi.string()
+      .trim()
+      .max(100)
+      .allow('')
+      .default('')
+      .messages({
+        'string.max': 'Từ khóa tìm kiếm tối đa 100 ký tự!'
+      }),
+    nhaCC: Joi.string()
+      .trim()
+      .max(100)
+      .allow('')
+      .default('')
+      .messages({
+        'string.max': 'Tên nhà cung cấp tối đa 100 ký tự!'
+      }),
+    manv: Joi.alternatives()
+      .try(
+        Joi.number().integer().positive(),
+        Joi.string().trim().valid('')
+      )
+      .default('')
+      .messages({
+        'alternatives.match': 'Mã nhân viên lọc không hợp lệ!'
+      }),
+    fromDate: Joi.string()
+      .trim()
+      .pattern(/^\d{4}-\d{2}-\d{2}$/)
+      .allow('')
+      .default('')
+      .messages({
+        'string.pattern.base': 'Từ ngày nhập không đúng định dạng YYYY-MM-DD!'
+      }),
+    toDate: Joi.string()
+      .trim()
+      .pattern(/^\d{4}-\d{2}-\d{2}$/)
+      .allow('')
+      .default('')
+      .messages({
+        'string.pattern.base': 'Đến ngày nhập không đúng định dạng YYYY-MM-DD!'
+      }),
+    page: Joi.number()
+      .integer()
+      .min(1)
+      .default(1)
+      .messages({
+        'number.base': 'Số trang phải là số nguyên!',
+        'number.min': 'Số trang phải lớn hơn hoặc bằng 1!'
+      }),
+    pageSize: Joi.number()
+      .integer()
+      .valid(10, 20)
+      .default(10)
+      .messages({
+        'any.only': 'Số kết quả mỗi trang chỉ hỗ trợ 10 hoặc 20!'
+      })
+  }).unknown(true);
+
+  const { ok, value } = validateWithSchema(schema, req.query, res, resolveSearchErrorCode);
+  if (!ok) return;
+
+  if (value.fromDate && value.toDate && value.fromDate > value.toDate) {
+    return res.status(400).json({
+      success: false,
+      errorCode: 'INVALID_DATE_RANGE',
+      message: 'Từ ngày nhập không được lớn hơn đến ngày nhập!'
+    });
+  }
+
+  req.query = {
+    ...value,
+    manv: value.manv === '' ? null : Number(value.manv)
+  };
   next();
 };

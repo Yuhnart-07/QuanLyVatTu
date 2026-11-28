@@ -6,7 +6,9 @@
         : ((typeof employees !== 'undefined' && employees) 
             ? employees 
             : ((typeof receipts !== 'undefined' && receipts) ? receipts : [])));
-  const _totalInitialRecords = _paginationItems.length;
+  const _totalInitialRecords = (typeof summary !== 'undefined' && summary && typeof summary.totalRecords === 'number')
+    ? summary.totalRecords
+    : _paginationItems.length;
 %>
 <!-- ====================================================================================
      PAGINATION COMPONENT (Phong cách Sapo SaaS ERP - Chân bảng dữ liệu)

@@ -9,7 +9,7 @@ const router = express.Router();
 const receiptController = require('../controllers/receiptController');
 const receiptValidator = require('../validators/receiptValidator');
 
-router.get('/', receiptController.getAll);
+router.get('/', receiptValidator.validateSearchQuery, receiptController.getAll);
 router.get('/available-orders', receiptController.getAvailableOrders);
 router.get('/order-items/:masoDDH', receiptController.getOrderItems);
 router.get('/:id', receiptController.getById);
