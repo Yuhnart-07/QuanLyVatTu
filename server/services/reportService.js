@@ -143,50 +143,68 @@ const REPORT_EXCEL_CONFIGS = {
   },
   employees: {
     sheetName: 'Danh Sach Nhan Vien',
-    filePrefix: 'BaoCao_2_1_DanhSachNhanVien',
-    title: 'BÁO CÁO 2.1: DANH SÁCH NHÂN VIÊN',
+    filePrefix: 'DanhSachNhanVien',
+    title: 'DANH SÁCH NHÂN VIÊN',
+    hideOrgAndAuthor: true,
     fetch: () => reportRepository.getEmployeeListReport(),
     columns: [
       { header: 'STT', key: 'stt', width: 7, align: 'center' },
-      { header: 'Mã NV', key: 'MANV', width: 10, align: 'center' },
-      { header: 'Họ và Tên', key: 'HoTen', width: 26, align: 'left' },
+      { header: 'Mã NV', key: 'MANV', width: 10, align: 'center', bold: true },
+      { header: 'Họ', key: 'HO', width: 22, align: 'left' },
+      { header: 'Tên', key: 'TEN', width: 14, align: 'left', bold: true },
       { header: 'Địa Chỉ', key: 'DIACHI', width: 32, align: 'left' },
       { header: 'Ngày Sinh', key: 'NGAYSINH', width: 14, align: 'center' },
-      { header: 'Lương (VNĐ)', key: 'LUONG', width: 18, align: 'right', numFmt: '#,##0' },
+      { header: 'Lương (VNĐ)', key: 'LUONG', width: 18, align: 'right', numFmt: '#,##0', bold: true },
       { header: 'Ghi Chú', key: 'GHICHU', width: 26, align: 'left' }
     ],
     mapRow: (r, idx) => ({
       stt: idx + 1,
       MANV: r.MANV,
-      HoTen: `${(r.HO || '').trim()} ${(r.TEN || '').trim()}`.trim(),
-      DIACHI: r.DIACHI || '-',
+      HO: (r.HO || '').trim() || '-',
+      TEN: (r.TEN || '').trim() || '-',
+      DIACHI: (r.DIACHI || '').trim() || '-',
       NGAYSINH: formatDateVi(r.NGAYSINH),
       LUONG: Number(r.LUONG) || 0,
-      GHICHU: r.GHICHU || '-'
+      GHICHU: (r.GHICHU || '').trim() || '-'
+    }),
+    summaryMerges: [['A', 'B', 'center'], ['C', 'F', 'left']],
+    buildSummaryRow: (rows) => ({
+      stt: 'TỔNG CỘNG',
+      MANV: '',
+      HO: `${rows.length} nhân viên`,
+      TEN: '',
+      DIACHI: '',
+      NGAYSINH: '',
+      LUONG: rows.reduce((s, r) => s + (Number(r.LUONG) || 0), 0),
+      GHICHU: ''
     })
   },
   materials: {
     sheetName: 'Danh Muc Vat Tu',
-    filePrefix: 'BaoCao_2_2_DanhMucVatTu',
-    title: 'BÁO CÁO 2.2: DANH MỤC VẬT TƯ VÀ TỒN KHO',
+    filePrefix: 'DanhMucVatTu',
+    title: 'DANH MỤC VẬT TƯ',
+    hideOrgAndAuthor: true,
     fetch: () => reportRepository.getMaterialListReport(),
     columns: [
       { header: 'STT', key: 'stt', width: 7, align: 'center' },
-      { header: 'Mã VT', key: 'MAVT', width: 12, align: 'center' },
-      { header: 'Tên Vật Tư', key: 'TENVT', width: 32, align: 'left' },
+      { header: 'Mã VT', key: 'MAVT', width: 12, align: 'center', bold: true },
+      { header: 'Tên Vật Tư', key: 'TENVT', width: 32, align: 'left', bold: true },
       { header: 'Đơn Vị Tính', key: 'DVT', width: 14, align: 'center' },
       { header: 'Số Lượng Tồn Kho', key: 'Soluongton', width: 20, align: 'right', numFmt: '#,##0', bold: true }
     ],
     mapRow: (r, idx) => ({
       stt: idx + 1,
       MAVT: (r.MAVT || '').trim(),
-      TENVT: r.TENVT || '-',
-      DVT: r.DVT || '-',
+      TENVT: (r.TENVT || '').trim() || '-',
+      DVT: (r.DVT || '').trim() || '-',
       Soluongton: Number(r.Soluongton) || 0
     }),
+    summaryMerges: [['A', 'B', 'center'], ['C', 'D', 'left']],
     buildSummaryRow: (rows) => ({
-      stt: '',
-      MAVT: 'TỔNG CỘNG',
+      stt: 'TỔNG CỘNG',
+      MAVT: '',
+      TENVT: `${rows.length} vật tư`,
+      DVT: '',
       Soluongton: rows.reduce((s, r) => s + (Number(r.Soluongton) || 0), 0)
     })
   }
@@ -238,31 +256,37 @@ exports.exportReportExcel = async ({ type, year, fromDate, toDate, exportedBy })
     sheet.getColumn(idx + 1).width = col.width || 16;
   });
 
-  // Dòng 1: Tên đơn vị
-  sheet.mergeCells(`A1:${lastColLetter}1`);
-  const orgCell = sheet.getCell('A1');
-  orgCell.value = 'Đơn vị: Hệ thống quản lý vật tư';
-  orgCell.font = { name: 'Times New Roman', size: 11, bold: true, color: { argb: 'FF0F172A' } };
-  orgCell.alignment = { horizontal: 'left', vertical: 'middle' };
+  const titleRowNum = config.hideOrgAndAuthor ? 1 : 4;
+  const metaRowNum = config.hideOrgAndAuthor ? 2 : 5;
+  const headerRowNum = config.hideOrgAndAuthor ? 4 : 7;
 
-  // Dòng 2: Người lập
-  sheet.mergeCells(`A2:${lastColLetter}2`);
-  const authorCell = sheet.getCell('A2');
-  authorCell.value = `Người lập: ${exportedBy || 'Hệ thống'}`;
-  authorCell.font = { name: 'Times New Roman', size: 10, color: { argb: 'FF334155' } };
-  authorCell.alignment = { horizontal: 'left', vertical: 'middle' };
+  if (!config.hideOrgAndAuthor) {
+    // Dòng 1: Tên đơn vị
+    sheet.mergeCells(`A1:${lastColLetter}1`);
+    const orgCell = sheet.getCell('A1');
+    orgCell.value = 'Đơn vị: Hệ thống quản lý vật tư';
+    orgCell.font = { name: 'Times New Roman', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+    orgCell.alignment = { horizontal: 'left', vertical: 'middle' };
 
-  // Dòng 4: Tên báo cáo
-  sheet.mergeCells(`A4:${lastColLetter}4`);
-  const titleCell = sheet.getCell('A4');
+    // Dòng 2: Người lập
+    sheet.mergeCells(`A2:${lastColLetter}2`);
+    const authorCell = sheet.getCell('A2');
+    authorCell.value = `Người lập: ${exportedBy || 'Hệ thống'}`;
+    authorCell.font = { name: 'Times New Roman', size: 10, color: { argb: 'FF334155' } };
+    authorCell.alignment = { horizontal: 'left', vertical: 'middle' };
+  }
+
+  // Tên báo cáo
+  sheet.mergeCells(`A${titleRowNum}:${lastColLetter}${titleRowNum}`);
+  const titleCell = sheet.getCell(`A${titleRowNum}`);
   titleCell.value = reportTitle;
   titleCell.font = { name: 'Times New Roman', size: 14, bold: true, color: { argb: 'FF0F172A' } };
   titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
-  sheet.getRow(4).height = 26;
+  sheet.getRow(titleRowNum).height = 26;
 
-  // Dòng 5: Kỳ báo cáo
-  sheet.mergeCells(`A5:${lastColLetter}5`);
-  const metaCell = sheet.getCell('A5');
+  // Kỳ báo cáo
+  sheet.mergeCells(`A${metaRowNum}:${lastColLetter}${metaRowNum}`);
+  const metaCell = sheet.getCell(`A${metaRowNum}`);
   if (type === 'receipt-stats-year' || type === 'issue-stats-year') {
     metaCell.value = `Kỳ báo cáo: Năm ${parsedYear}  |  Thời điểm xuất: ${now.toLocaleString('vi-VN')}`;
   } else if (fromDate && toDate) {
@@ -273,8 +297,8 @@ exports.exportReportExcel = async ({ type, year, fromDate, toDate, exportedBy })
   metaCell.font = { name: 'Times New Roman', size: 11, italic: true, color: { argb: 'FF334155' } };
   metaCell.alignment = { horizontal: 'center', vertical: 'middle' };
 
-  // Dòng 7: Header bảng dữ liệu
-  const headerRow = sheet.getRow(7);
+  // Header bảng dữ liệu
+  const headerRow = sheet.getRow(headerRowNum);
   headerRow.height = 26;
   config.columns.forEach((col, idx) => {
     const cell = headerRow.getCell(idx + 1);
@@ -285,9 +309,9 @@ exports.exportReportExcel = async ({ type, year, fromDate, toDate, exportedBy })
   });
   applyBorderToRow(headerRow, colCount);
 
-  // Các dòng dữ liệu từ dòng 8
+  // Các dòng dữ liệu
   const mappedRows = rows.map((r, idx) => config.mapRow(r, idx));
-  let currentRowNum = 8;
+  let currentRowNum = headerRowNum + 1;
 
   if (mappedRows.length === 0) {
     sheet.mergeCells(`A${currentRowNum}:${lastColLetter}${currentRowNum}`);
@@ -330,6 +354,12 @@ exports.exportReportExcel = async ({ type, year, fromDate, toDate, exportedBy })
         }
       });
       applyBorderToRow(summaryRow, colCount);
+      if (Array.isArray(config.summaryMerges)) {
+        config.summaryMerges.forEach(([startCol, endCol, align = 'center']) => {
+          sheet.mergeCells(`${startCol}${currentRowNum}:${endCol}${currentRowNum}`);
+          sheet.getCell(`${startCol}${currentRowNum}`).alignment = { horizontal: align, vertical: 'middle' };
+        });
+      }
       currentRowNum++;
     }
   }

@@ -13,6 +13,15 @@ let currentReportState = {
   toDate: null
 };
 
+function escapeReportHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /**
  * 1. TẢI VÀ HIỂN THỊ CÁC BÁO CÁO CƠ BẢN (KHÔNG CẦN CHỌN NGÀY)
  */
@@ -124,73 +133,137 @@ async function loadReport(type) {
       `;
 
     } else if (type === 'employees') {
-      // 2.1 Danh sách nhân viên
-      currentReportState.title = 'BÁO CÁO 2.1: DANH SÁCH NHÂN VIÊN';
-      titleEl.innerHTML = '<i class="fa-solid fa-users text-indigo-600 mr-2"></i> BÁO CÁO 2.1: DANH SÁCH NHÂN VIÊN';
+      // 2.1 Danh sách nhân viên (Sắp xếp tăng dần theo Tên + Họ)
+      currentReportState.title = 'DANH SÁCH NHÂN VIÊN';
+      titleEl.innerHTML = '<i class="fa-solid fa-users text-indigo-600 mr-2"></i> DANH SÁCH NHÂN VIÊN';
       const res = await apiRequest('/reports/employees');
       const data = res.data || [];
+
+      if (data.length === 0) {
+        contentEl.innerHTML = `
+          <div class="p-8 text-center text-slate-500 bg-slate-50 rounded-xl border border-slate-200">
+            <i class="fa-solid fa-users-slash text-3xl mb-2 text-slate-400"></i>
+            <div class="font-bold text-base text-slate-700">Chưa có dữ liệu nhân viên</div>
+            <p class="text-xs text-slate-500 mt-1">Hiện chưa có bản ghi nhân viên nào trong hệ thống.</p>
+          </div>
+        `;
+        return;
+      }
+
       let rowsHtml = '';
+      let totalLuong = 0;
       data.forEach((nv, idx) => {
+        const luong = Number(nv.LUONG) || 0;
+        totalLuong += luong;
+        const ho = escapeReportHtml((nv.HO || '').trim() || '-');
+        const ten = escapeReportHtml((nv.TEN || '').trim() || '-');
+        const diachi = escapeReportHtml((nv.DIACHI || '').trim() || '-');
+        const ghichu = escapeReportHtml((nv.GHICHU || '').trim() || '-');
+        const ngaysinh = nv.NGAYSINH ? new Date(nv.NGAYSINH).toLocaleDateString('vi-VN') : '-';
+
         rowsHtml += `
           <tr class="hover:bg-slate-50 text-xs">
-            <td class="p-2 text-center text-slate-400 font-mono">${idx + 1}</td>
-            <td class="p-2 font-mono font-bold text-indigo-600">${nv.MANV}</td>
-            <td class="p-2 font-medium text-slate-800">${nv.HO} ${nv.TEN}</td>
-            <td class="p-2 text-slate-600">${nv.DIACHI || '-'}</td>
-            <td class="p-2 text-slate-600">${nv.NGAYSINH ? new Date(nv.NGAYSINH).toLocaleDateString('vi-VN') : '-'}</td>
-            <td class="p-2 text-right font-mono font-semibold">${Number(nv.LUONG || 0).toLocaleString('vi-VN')} VNĐ</td>
-            <td class="p-2 text-slate-500">${nv.GHICHU || '-'}</td>
+            <td class="p-2.5 text-center text-slate-400 font-mono">${idx + 1}</td>
+            <td class="p-2.5 text-center font-mono font-bold text-indigo-600">${escapeReportHtml(nv.MANV)}</td>
+            <td class="p-2.5 font-medium text-slate-700">${ho}</td>
+            <td class="p-2.5 font-bold text-slate-900">${ten}</td>
+            <td class="p-2.5 text-slate-600">${diachi}</td>
+            <td class="p-2.5 text-center text-slate-600">${ngaysinh}</td>
+            <td class="p-2.5 text-right font-mono font-semibold text-slate-800">${luong.toLocaleString('vi-VN')} VNĐ</td>
+            <td class="p-2.5 text-slate-500">${ghichu}</td>
           </tr>
         `;
       });
+
       contentEl.innerHTML = `
-        <table class="w-full text-left border-collapse border border-slate-200 text-xs">
-          <thead class="bg-slate-100 font-bold uppercase text-[11px] border-b">
-            <tr>
-              <th class="p-2 text-center w-10">STT</th>
-              <th class="p-2">Mã NV</th>
-              <th class="p-2">Họ và Tên</th>
-              <th class="p-2">Địa Chỉ</th>
-              <th class="p-2">Ngày Sinh</th>
-              <th class="p-2 text-right">Lương</th>
-              <th class="p-2">Ghi Chú</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">${rowsHtml}</tbody>
-        </table>
+        <div class="space-y-4">
+          <table class="w-full text-left border-collapse border border-slate-200 rounded-lg overflow-hidden text-xs">
+            <thead class="bg-slate-100 text-slate-700 font-bold uppercase text-[11px] border-b border-slate-200">
+              <tr>
+                <th class="p-2.5 text-center w-12">STT</th>
+                <th class="p-2.5 text-center w-20">Mã NV</th>
+                <th class="p-2.5">Họ</th>
+                <th class="p-2.5">Tên</th>
+                <th class="p-2.5">Địa Chỉ</th>
+                <th class="p-2.5 text-center w-28">Ngày Sinh</th>
+                <th class="p-2.5 text-right w-36">Lương</th>
+                <th class="p-2.5">Ghi Chú</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white">
+              ${rowsHtml}
+              <tr class="bg-slate-100 font-bold border-t border-slate-200 text-xs">
+                <td colspan="2" class="p-2.5 text-center uppercase">Tổng cộng</td>
+                <td colspan="4" class="p-2.5 text-slate-700">${data.length.toLocaleString('vi-VN')} nhân viên</td>
+                <td class="p-2.5 text-right font-mono text-indigo-700">${totalLuong.toLocaleString('vi-VN')} VNĐ</td>
+                <td class="p-2.5"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       `;
 
     } else if (type === 'materials') {
-      // 2.2 Danh mục vật tư
-      currentReportState.title = 'BÁO CÁO 2.2: DANH MỤC VẬT TƯ VÀ TỒN KHO';
-      titleEl.innerHTML = '<i class="fa-solid fa-boxes-stacked text-indigo-600 mr-2"></i> BÁO CÁO 2.2: DANH MỤC VẬT TƯ VÀ TỒN KHO';
+      // 2.2 Danh mục vật tư (Sắp xếp tăng dần theo Tên vật tư)
+      currentReportState.title = 'DANH MỤC VẬT TƯ';
+      titleEl.innerHTML = '<i class="fa-solid fa-boxes-stacked text-indigo-600 mr-2"></i> DANH MỤC VẬT TƯ';
       const res = await apiRequest('/reports/materials');
       const data = res.data || [];
+
+      if (data.length === 0) {
+        contentEl.innerHTML = `
+          <div class="p-8 text-center text-slate-500 bg-slate-50 rounded-xl border border-slate-200">
+            <i class="fa-solid fa-box-open text-3xl mb-2 text-slate-400"></i>
+            <div class="font-bold text-base text-slate-700">Chưa có dữ liệu vật tư</div>
+            <p class="text-xs text-slate-500 mt-1">Hiện chưa có bản ghi vật tư nào trong hệ thống.</p>
+          </div>
+        `;
+        return;
+      }
+
       let rowsHtml = '';
+      let totalTonKho = 0;
       data.forEach((vt, idx) => {
+        const ton = Number(vt.Soluongton) || 0;
+        totalTonKho += ton;
+        const mavt = escapeReportHtml((vt.MAVT || '').trim() || '-');
+        const tenvt = escapeReportHtml((vt.TENVT || '').trim() || '-');
+        const dvt = escapeReportHtml((vt.DVT || '').trim() || '-');
+        const stockClass = ton > 0 ? 'text-emerald-600' : 'text-rose-600';
+
         rowsHtml += `
           <tr class="hover:bg-slate-50 text-xs">
-            <td class="p-2 text-center text-slate-400 font-mono">${idx + 1}</td>
-            <td class="p-2 font-mono font-bold text-indigo-600">${vt.MAVT}</td>
-            <td class="p-2 font-semibold text-slate-800">${vt.TENVT}</td>
-            <td class="p-2 text-center text-slate-600">${vt.DVT || '-'}</td>
-            <td class="p-2 text-right font-mono font-bold text-emerald-600">${Number(vt.Soluongton || 0).toLocaleString('vi-VN')}</td>
+            <td class="p-2.5 text-center text-slate-400 font-mono">${idx + 1}</td>
+            <td class="p-2.5 text-center font-mono font-bold text-indigo-600">${mavt}</td>
+            <td class="p-2.5 font-bold text-slate-900">${tenvt}</td>
+            <td class="p-2.5 text-center text-slate-600">${dvt}</td>
+            <td class="p-2.5 text-right font-mono font-bold ${stockClass}">${ton.toLocaleString('vi-VN')}</td>
           </tr>
         `;
       });
+
       contentEl.innerHTML = `
-        <table class="w-full text-left border-collapse border border-slate-200 text-xs">
-          <thead class="bg-slate-100 font-bold uppercase text-[11px] border-b">
-            <tr>
-              <th class="p-2 text-center w-10">STT</th>
-              <th class="p-2">Mã VT</th>
-              <th class="p-2">Tên Vật Tư</th>
-              <th class="p-2 text-center">Đơn Vị Tính</th>
-              <th class="p-2 text-right">Số Lượng Tồn Kho</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">${rowsHtml}</tbody>
-        </table>
+        <div class="space-y-4 max-w-3xl mx-auto">
+          <table class="w-full text-left border-collapse border border-slate-200 rounded-lg overflow-hidden text-xs">
+            <thead class="bg-slate-100 text-slate-700 font-bold uppercase text-[11px] border-b border-slate-200">
+              <tr>
+                <th class="p-2.5 text-center w-12">STT</th>
+                <th class="p-2.5 text-center w-24">Mã VT</th>
+                <th class="p-2.5">Tên Vật Tư</th>
+                <th class="p-2.5 text-center w-32">Đơn Vị Tính</th>
+                <th class="p-2.5 text-right w-40">Số Lượng Tồn Kho</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white">
+              ${rowsHtml}
+              <tr class="bg-slate-100 font-bold border-t border-slate-200 text-xs">
+                <td colspan="2" class="p-2.5 text-center uppercase">Tổng cộng</td>
+                <td colspan="2" class="p-2.5 text-slate-700">${data.length.toLocaleString('vi-VN')} vật tư</td>
+                <td class="p-2.5 text-right font-mono text-indigo-700">${totalTonKho.toLocaleString('vi-VN')}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       `;
     }
   } catch (err) {
@@ -343,10 +416,26 @@ function printReport() {
     return;
   }
 
+  const printHeaderRowEl = document.getElementById('printHeaderRow');
+  const printHeaderLeftEl = document.getElementById('printHeaderLeft');
   const printTitleEl = document.getElementById('printReportTitle');
   const printMetaEl = document.getElementById('printReportMeta');
   const printDateLineEl = document.getElementById('printDateLine');
   const now = new Date();
+
+  if (printHeaderRowEl && printHeaderLeftEl) {
+    if (currentReportState.type === 'employees' || currentReportState.type === 'materials') {
+      // Riêng Báo cáo 2.1 & 2.2: ẩn Đơn vị + Người lập, căn giữa Quốc hiệu Tiêu ngữ và tăng cỡ chữ lên text-sm (14px)
+      printHeaderLeftEl.classList.add('hidden');
+      printHeaderRowEl.classList.remove('grid-cols-2', 'text-xs', 'mb-3');
+      printHeaderRowEl.classList.add('grid-cols-1', 'text-sm', 'leading-snug', 'mb-4');
+    } else {
+      // Các báo cáo khác giữ nguyên bố cục 2 cột mặc định (text-xs)
+      printHeaderLeftEl.classList.remove('hidden');
+      printHeaderRowEl.classList.remove('grid-cols-1', 'text-sm', 'leading-snug', 'mb-4');
+      printHeaderRowEl.classList.add('grid-cols-2', 'text-xs', 'mb-3');
+    }
+  }
 
   if (printTitleEl) {
     printTitleEl.textContent = currentReportState.title || document.getElementById('reportTitle')?.innerText || 'BÁO CÁO HỆ THỐNG';
@@ -360,14 +449,32 @@ function printReport() {
       printMetaEl.textContent = `Kỳ báo cáo: Tính đến ngày ${now.toLocaleDateString('vi-VN')} (${now.toLocaleTimeString('vi-VN')})`;
     }
   }
+  const day = String(now.getDate()).padStart(2, '0');
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const year = now.getFullYear();
+
   if (printDateLineEl) {
-    const day = String(now.getDate()).padStart(2, '0');
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const year = now.getFullYear();
     printDateLineEl.textContent = `Ngày ${day} tháng ${month} năm ${year}`;
   }
 
+  const PDF_FILE_PREFIXES = {
+    employees: 'DanhSachNhanVien',
+    materials: 'DanhMucVatTu'
+  };
+  const originalTitle = document.title;
+  const pdfPrefix = PDF_FILE_PREFIXES[currentReportState.type];
+  if (pdfPrefix) {
+    document.title = `${pdfPrefix}_${year}-${month}-${day}`;
+  }
+
+  const restoreTitle = () => {
+    document.title = originalTitle;
+    window.removeEventListener('afterprint', restoreTitle);
+  };
+  window.addEventListener('afterprint', restoreTitle);
+
   window.print();
+  setTimeout(restoreTitle, 1000);
 }
 
 /**
