@@ -17,7 +17,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- Thực hiện thêm mới (PK_Nhanvien và CK_Nhanvien_Luong được đảm bảo bởi ràng buộc bảng & tầng trên)
+    -- Thực hiện thêm mới 
     INSERT INTO dbo.Nhanvien (MANV, HO, TEN, DIACHI, NGAYSINH, LUONG, GHICHU)
     VALUES (@MANV, @HO, @TEN, @DIACHI, @NGAYSINH, @LUONG, @GHICHU);
 END;

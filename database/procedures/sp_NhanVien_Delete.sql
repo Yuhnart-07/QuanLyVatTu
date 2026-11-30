@@ -19,8 +19,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1. Chặn xóa nếu đã lập Đơn đặt hàng, Phiếu nhập hoặc Phiếu xuất (BR11)
-    -- (Kiểm tra tồn tại MANV đã được thực hiện ở tầng Service trước khi gọi SP)
+    -- 1. Chặn xóa nếu đã lập Đơn đặt hàng, Phiếu nhập hoặc Phiếu xuất 
     DECLARE @LyDo NVARCHAR(500) = N'';
     IF EXISTS (SELECT 1 FROM dbo.DatHang WITH (INDEX=IX_DatHang_MANV) WHERE MANV = @MANV)
         SET @LyDo = @LyDo + N', Đơn đặt hàng';

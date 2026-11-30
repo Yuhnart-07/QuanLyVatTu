@@ -1,10 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_Vattu_GetById.sql
--- Mô tả: Lấy thông tin chi tiết một vật tư theo mã MAVT
--- Tham chiếu: De.md Mục II.1.2, Rule.md mục 9, BR11
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -18,20 +11,22 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
+    SET @MAVT = UPPER(RTRIM(LTRIM(@MAVT)));
+
     SELECT 
         RTRIM(vt.MAVT) AS MAVT,
         vt.TENVT,
         ISNULL(vt.DVT, N'') AS DVT,
         vt.Soluongton,
-        -- Cờ hiệu BR11: 1 nếu vật tư đã phát sinh trong CTDDH, CTPN, hoặc CTPX; 0 nếu chưa
+        -- 1 nếu vật tư đã phát sinh trong CTDDH, CTPN, hoặc CTPX; 0 nếu chưa
         CASE 
-            WHEN EXISTS (SELECT 1 FROM dbo.CTDDH ct WHERE ct.MAVT = vt.MAVT)
-              OR EXISTS (SELECT 1 FROM dbo.CTPN ct WHERE ct.MAVT = vt.MAVT)
-              OR EXISTS (SELECT 1 FROM dbo.CTPX ct WHERE ct.MAVT = vt.MAVT)
+            WHEN EXISTS (SELECT 1 FROM dbo.CTDDH ct WITH (INDEX=IX_CTDDH_MAVT) WHERE ct.MAVT = @MAVT)
+              OR EXISTS (SELECT 1 FROM dbo.CTPN  ct WITH (INDEX=IX_CTPN_MAVT)  WHERE ct.MAVT = @MAVT)
+              OR EXISTS (SELECT 1 FROM dbo.CTPX  ct WITH (INDEX=IX_CTPX_MAVT)  WHERE ct.MAVT = @MAVT)
             THEN 1 
             ELSE 0 
         END AS DA_PHAT_SINH_GIAO_DICH
-    FROM dbo.Vattu vt
+    FROM dbo.Vattu vt WITH (INDEX=PK_Vattu)
     WHERE vt.MAVT = @MAVT;
 END;
 GO

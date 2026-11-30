@@ -1,11 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_Vattu_Delete.sql
--- Mô tả: Xóa vật tư theo mã vật tư (MAVT)
--- Tham chiếu: De.md Mục II.1.2, Rule.md mục 6 & 9, PhanTichNghiepVu.md BR11
--- Ràng buộc: BR11 - Chặn xóa nếu vật tư đã phát sinh trong CTDDH, CTPN hoặc CTPX
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -21,25 +13,17 @@ BEGIN
 
     SET @MAVT = UPPER(RTRIM(LTRIM(@MAVT)));
 
-    -- 1. Kiểm tra tồn tại vật tư
-    IF NOT EXISTS (SELECT 1 FROM dbo.Vattu WHERE MAVT = @MAVT)
-    BEGIN
-        THROW 50001, N'Không tìm thấy vật tư cần xóa.', 1;
-        RETURN;
-    END
+    -- 1. Kiểm tra phát sinh giao dịch kho mỗi bảng 1 lần duy nhất 
+    DECLARE @CoCTDDH BIT = CASE WHEN EXISTS (SELECT 1 FROM dbo.CTDDH WITH (INDEX=IX_CTDDH_MAVT) WHERE MAVT = @MAVT) THEN 1 ELSE 0 END;
+    DECLARE @CoCTPN  BIT = CASE WHEN EXISTS (SELECT 1 FROM dbo.CTPN  WITH (INDEX=IX_CTPN_MAVT)  WHERE MAVT = @MAVT) THEN 1 ELSE 0 END;
+    DECLARE @CoCTPX  BIT = CASE WHEN EXISTS (SELECT 1 FROM dbo.CTPX  WITH (INDEX=IX_CTPX_MAVT)  WHERE MAVT = @MAVT) THEN 1 ELSE 0 END;
 
-    -- 2. Chặn xóa vật tư đã có giao dịch kho (BR11)
-    IF EXISTS (SELECT 1 FROM dbo.CTDDH WHERE MAVT = @MAVT)
-       OR EXISTS (SELECT 1 FROM dbo.CTPN WHERE MAVT = @MAVT)
-       OR EXISTS (SELECT 1 FROM dbo.CTPX WHERE MAVT = @MAVT)
+    IF @CoCTDDH = 1 OR @CoCTPN = 1 OR @CoCTPX = 1
     BEGIN
         DECLARE @LyDo NVARCHAR(500) = N'';
-        IF EXISTS (SELECT 1 FROM dbo.CTDDH WHERE MAVT = @MAVT)
-            SET @LyDo = @LyDo + N', đơn đặt hàng';
-        IF EXISTS (SELECT 1 FROM dbo.CTPN WHERE MAVT = @MAVT)
-            SET @LyDo = @LyDo + N', phiếu nhập';
-        IF EXISTS (SELECT 1 FROM dbo.CTPX WHERE MAVT = @MAVT)
-            SET @LyDo = @LyDo + N', phiếu xuất';
+        IF @CoCTDDH = 1 SET @LyDo = @LyDo + N', đơn đặt hàng';
+        IF @CoCTPN  = 1 SET @LyDo = @LyDo + N', phiếu nhập';
+        IF @CoCTPX  = 1 SET @LyDo = @LyDo + N', phiếu xuất';
         
         IF LEN(@LyDo) > 2
             SET @LyDo = SUBSTRING(@LyDo, 3, LEN(@LyDo) - 2);
@@ -49,8 +33,10 @@ BEGIN
         RETURN;
     END
 
-    -- 3. Thực thi xóa bản ghi
-    DELETE FROM dbo.Vattu WHERE MAVT = @MAVT;
+    -- 2. Thực thi xóa bản ghi
+    DELETE vt
+    FROM dbo.Vattu vt WITH (INDEX=PK_Vattu)
+    WHERE vt.MAVT = @MAVT;
 END;
 GO
 

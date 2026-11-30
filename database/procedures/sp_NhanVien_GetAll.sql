@@ -25,7 +25,7 @@ BEGIN
         nv.NGAYSINH, 
         nv.LUONG, 
         nv.GHICHU,
-        -- Cờ hiệu BR11: 1 nếu nhân viên đã lập Đơn đặt hàng, Phiếu nhập hoặc Phiếu xuất; 0 nếu chưa
+        --  1 nếu nhân viên đã lập Đơn đặt hàng, Phiếu nhập hoặc Phiếu xuất; 0 nếu chưa
         CASE 
             WHEN dh.MANV IS NOT NULL OR pn.MANV IS NOT NULL OR px.MANV IS NOT NULL
             THEN 1 
@@ -35,7 +35,7 @@ BEGIN
         CASE WHEN dh.MANV IS NOT NULL THEN 1 ELSE 0 END AS CO_DATHANG,
         CASE WHEN pn.MANV IS NOT NULL THEN 1 ELSE 0 END AS CO_PHIEUNHAP,
         CASE WHEN px.MANV IS NOT NULL THEN 1 ELSE 0 END AS CO_PHIEUXUAT,
-        -- Lý do khóa xóa chi tiết hiển thị tooltip (BR11)
+        -- Lý do khóa xóa chi tiết hiển thị tooltip 
         CASE 
             WHEN dh.MANV IS NULL AND pn.MANV IS NULL AND px.MANV IS NULL
             THEN NULL

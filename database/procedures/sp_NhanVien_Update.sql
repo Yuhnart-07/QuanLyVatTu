@@ -17,7 +17,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- Cập nhật bản ghi (tồn tại MANV đã kiểm tra ở tầng Service, lương tối thiểu đã kiểm tra ở tầng trên & CK_Nhanvien_Luong)
+    -- Cập nhật bản ghi 
     UPDATE dbo.Nhanvien WITH (INDEX=PK_Nhanvien)
     SET HO = @HO,
         TEN = @TEN,
