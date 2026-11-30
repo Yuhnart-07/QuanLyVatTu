@@ -160,6 +160,21 @@ BEGIN
 END
 GO
 
+-- ====================================================================================
+-- 7. CHỈ MỤC CHO BẢNG: Vattu (Vật tư)
+-- ====================================================================================
+
+-- 7.1 Covering Index theo Tên vật tư: Hỗ trợ Báo cáo 2.2 (sp_Report_DanhMucVatTu)
+-- Giữ nguyên cấu trúc cột gốc bảng Vattu; INCLUDE DVT & Soluongton để tránh Key Lookup
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Vattu_TENVT' AND object_id = OBJECT_ID(N'dbo.Vattu'))
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_Vattu_TENVT
+    ON dbo.Vattu(TENVT ASC, MAVT ASC)
+    INCLUDE (DVT, Soluongton);
+    PRINT N'  [OK] Tạo Index: IX_Vattu_TENVT (Covering Index)';
+END
+GO
+
 PRINT N'===========================================================';
 PRINT N'>>> ĐÃ THIẾT LẬP BỘ CHỈ MỤC HIỆU NĂNG CAO THÀNH CÔNG! <<<';
 PRINT N'===========================================================';

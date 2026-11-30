@@ -1,10 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_Report_DanhMucVatTu.sql
--- Mô tả: Báo cáo 2.2 - In danh mục vật tư sắp xếp tăng dần theo Tên vật tư
--- Tham chiếu: De.md Mục II.2.2, PhanTichNghiepVu.md UC08, Rule.md mục 9
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -27,7 +20,7 @@ BEGIN
         RTRIM(LTRIM(ISNULL(vt.TENVT, N''))) AS TENVT,
         RTRIM(LTRIM(ISNULL(vt.DVT, N''))) AS DVT,
         ISNULL(vt.Soluongton, 0) AS Soluongton
-    FROM dbo.Vattu vt
+    FROM dbo.Vattu vt WITH (INDEX=IX_Vattu_TENVT)
     ORDER BY
         RTRIM(LTRIM(ISNULL(vt.TENVT, N''))) COLLATE Vietnamese_CI_AS ASC,
         RTRIM(LTRIM(ISNULL(vt.MAVT, N''))) COLLATE Vietnamese_CI_AS ASC;
