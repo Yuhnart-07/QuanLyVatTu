@@ -136,7 +136,7 @@ async function runTests() {
     } catch (e) {
       errDuplicatePK = e;
     }
-    assert(errDuplicatePK && (errDuplicatePK.number === 50001 || errDuplicatePK.message.includes('đã tồn tại')),
+    assert(errDuplicatePK && (errDuplicatePK.number === 2627 || errDuplicatePK.number === 50001 || errDuplicatePK.message.includes('đã tồn tại')),
       'sp_DatHang_Create chặn tạo đơn khi trùng khóa chính MasoDDH (DDH00001)');
 
     // Test 2.2: sp_DatHang_Create bị khóa ngoại FK_CTDDH_Vattu chặn khi vật tư không tồn tại trong bảng Vattu

@@ -1,12 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_DatHang_Create.sql
--- Mô tả: Lập Đơn đặt hàng Master-Detail (RULE 01 & RULE 02 & RULE 03)
---         Tối ưu: Lược bỏ validate định dạng trùng với orderValidator.js,
---         dùng biến bảng @CTDDH giảm số lần đọc, dùng Index Hint PK_*, khử subquery cuối.
--- Tham chiếu: De.md Mục II.1.3, Rule.md mục 10, PhanTichNghiepVu.md UC03, BR03
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -29,20 +20,13 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SET @MasoDDH = UPPER(RTRIM(LTRIM(@MasoDDH)));
-    SET @NhaCC = RTRIM(LTRIM(@NhaCC));
     IF @NGAY IS NULL
         SET @NGAY = CAST(GETDATE() AS DATE);
 
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        -- 1. Kiểm tra trùng khóa chính MasoDDH (dùng PK_DatHang)
-        IF EXISTS (SELECT 1 FROM dbo.DatHang WITH (INDEX = PK_DatHang) WHERE MasoDDH = @MasoDDH)
-            THROW 50001, N'Mã số đơn đặt hàng đã tồn tại trong hệ thống.', 1;
-
-        -- 2. Parse JSON vào biến bảng @CTDDH (tính hợp lệ & không rỗng đã kiểm ở orderValidator.js;
-        --    tính tồn tại MANV & MAVT được bảo vệ bởi FK_DatHang_NhanVien và FK_CTDDH_Vattu)
+        -- 1. Parse JSON vào biến bảng @CTDDH 
         DECLARE @CTDDH TABLE (
             mavt    NCHAR(4) NOT NULL PRIMARY KEY,
             soluong INT      NOT NULL,
@@ -51,7 +35,7 @@ BEGIN
 
         INSERT INTO @CTDDH (mavt, soluong, dongia)
         SELECT
-            UPPER(RTRIM(LTRIM(mavt))),
+            mavt,
             soluong,
             dongia
         FROM OPENJSON(@ChiTietJSON)
@@ -69,7 +53,7 @@ BEGIN
         SELECT @MasoDDH, mavt, soluong, dongia
         FROM @CTDDH;
 
-        -- 4. Tổng hợp kết quả trả về từ @CTDDH (khử phép JOIN lại DatHang & 2 subquery)
+        -- 4. Tổng hợp kết quả trả về từ @CTDDH 
         DECLARE @SoMatHang INT;
         DECLARE @TongTien FLOAT;
 

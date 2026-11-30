@@ -1,13 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_DatHang_GetById.sql
--- Mô tả: Lấy thông tin chi tiết một Đơn đặt hàng (Master-Detail).
---         Tối ưu: Khử phép kết hoàn toàn ở Recordset 1 bằng biến cục bộ,
---         chỉ đọc CTDDH 1 lần (dùng chung cho cả Recordset 1 và Recordset 2),
---         bỏ qua truy vấn CTPN khi đơn chưa phát sinh phiếu nhập, dùng Index Hint PK_*.
--- Tham chiếu: Module 1.3 & Rule 01
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -26,9 +16,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SET @MasoDDH = UPPER(RTRIM(LTRIM(@MasoDDH)));
-
-    -- 1. Đọc Master theo PK_DatHang (khử JOIN); nếu không tồn tại thì trả về 2 tập rỗng
+    -- 1. Đọc Master theo PK_DatHang; nếu không tồn tại thì trả về 2 tập rỗng
     DECLARE @Found BIT = 0;
     DECLARE @NGAY DATE;
     DECLARE @NhaCC NVARCHAR(100);
@@ -107,7 +95,7 @@ BEGIN
 
     INSERT INTO @PNList (MAPN)
     SELECT MAPN
-    FROM dbo.PhieuNhap
+    FROM dbo.PhieuNhap WITH (INDEX = IX_PhieuNhap_MasoDDH)
     WHERE MasoDDH = @MasoDDH;
 
     DECLARE @HasPhieuNhap INT = CASE WHEN @@ROWCOUNT > 0 THEN 1 ELSE 0 END;

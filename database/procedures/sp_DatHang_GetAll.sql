@@ -1,12 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_DatHang_GetAll.sql
--- Mô tả: Lấy danh sách toàn bộ Đơn đặt hàng kèm thông tin nhân viên, tổng tiền và cờ khóa xóa.
---         Tối ưu: Chọn/chiếu trước trên từng bảng trước khi JOIN, khử 2 correlated subquery
---         EXISTS trên PhieuNhap bằng CTE PN_Filtered / PN_Exists.
--- Tham chiếu: Module 1.3 & Rule.md
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -47,7 +38,7 @@ BEGIN
     ),
     PN_Filtered AS (
         SELECT MAPN, MasoDDH
-        FROM dbo.PhieuNhap
+        FROM dbo.PhieuNhap WITH (INDEX = IX_PhieuNhap_MasoDDH)
         WHERE MasoDDH IS NOT NULL
     ),
     PN_Exists AS (
