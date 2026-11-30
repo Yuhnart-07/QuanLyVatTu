@@ -51,8 +51,8 @@ exports.deleteLogin = async (username, currentLoggedInUser) => {
  * @param {Object} param0 { targetUsername, newPassword, adminManv, adminUsername }
  * @returns {Promise<boolean>}
  */
-exports.resetPassword = async ({ targetUsername, newPassword, adminManv, adminUsername }) => {
-  return await adminRepository.resetPassword({ targetUsername, newPassword, adminManv, adminUsername });
+exports.resetPassword = async ({ targetManv, targetUsername, newPassword, adminManv, adminUsername }) => {
+  return await adminRepository.resetPassword({ targetManv, targetUsername, newPassword, adminManv, adminUsername });
 };
 
 /**

@@ -868,7 +868,7 @@ function triggerResetPassword(manv, hoten, username) {
         <button 
           type="button" 
           id="btnSubmitResetPass" 
-          onclick="submitResetPassword('${username}')" 
+          onclick="submitResetPassword(${manv}, '${username}')" 
           class="btn-sapo-primary flex-1 flex items-center justify-center space-x-1.5 py-2.5 text-xs font-bold shadow-sm"
         >
           <i class="fa-solid fa-key"></i>
@@ -891,9 +891,10 @@ function triggerResetPassword(manv, hoten, username) {
 
 /**
  * Gửi yêu cầu đặt lại mật khẩu lên Server qua API POST /admin/reset-password
+ * @param {number} manv
  * @param {string} username 
  */
-async function submitResetPassword(username) {
+async function submitResetPassword(manv, username) {
   const newPasswordInput = document.getElementById('modalResetNewPassword');
   const confirmPasswordInput = document.getElementById('modalResetConfirmPassword');
   const submitBtn = document.getElementById('btnSubmitResetPass');
@@ -932,6 +933,7 @@ async function submitResetPassword(username) {
         'Accept': 'application/json'
       },
       body: JSON.stringify({
+        manv,
         username,
         newPassword,
         confirmPassword

@@ -10,7 +10,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- Chọn/chiếu trước trên từng nguồn dữ liệu trước khi thực hiện phép kết
+    
     ;WITH NV_Proj AS (
         SELECT MANV, HO, TEN
         FROM dbo.Nhanvien WITH (INDEX = PK_Nhanvien)
@@ -24,6 +24,16 @@ BEGIN
         SELECT sid, name
         FROM sys.server_principals
         WHERE type = 'S'
+    ),
+    AppRoles AS (
+        SELECT principal_id, name
+        FROM sys.database_principals
+        WHERE name IN (N'Admin', N'Nhanvien')
+          AND type = 'R'
+    ),
+    RoleMembers AS (
+        SELECT role_principal_id, member_principal_id
+        FROM sys.database_role_members
     )
     SELECT
         nv.MANV,
@@ -42,14 +52,12 @@ BEGIN
     LEFT JOIN SrvLogins sp
         ON dp.sid = sp.sid
     OUTER APPLY (
-        SELECT TOP 1 role_dp.name
-        FROM sys.database_role_members drm
-        INNER JOIN sys.database_principals role_dp
-            ON drm.role_principal_id = role_dp.principal_id
+        SELECT TOP 1 r.name
+        FROM RoleMembers drm
+        INNER JOIN AppRoles r
+            ON drm.role_principal_id = r.principal_id
         WHERE drm.member_principal_id = dp.principal_id
-          AND role_dp.type = 'R'
-          AND role_dp.name IN (N'Admin', N'Nhanvien')
-        ORDER BY CASE WHEN role_dp.name = N'Admin' THEN 1 ELSE 2 END
+        ORDER BY CASE WHEN r.name = N'Admin' THEN 1 ELSE 2 END
     ) role_info
     ORDER BY nv.MANV ASC;
 END;

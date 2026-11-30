@@ -1,11 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_XacThucTaiKhoan.sql
--- Mô tả: Lấy thông tin tài khoản từ chính kết nối SQL Server đã đăng nhập thành công.
---         Tối ưu: Khử phép kết đầu ra, bỏ subquery lồng 3 cấp, dùng Index Hint.
--- Tham chiếu: Rule.md mục 12 & Rule 04, ImplementMap.md mục 7.1 & 12
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -18,21 +10,22 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1. Lấy chính xác Login Name đang mở kết nối hiện tại
+    -- 1. Lấy chính xác Login Name và SID đang mở kết nối hiện tại
     DECLARE @Username NVARCHAR(128) = SUSER_SNAME();
+    DECLARE @LoginSid VARBINARY(85) = SUSER_SID(@Username);
 
-    -- 2. Chọn/chiếu trước Database User tương ứng theo SID (RULE 04)
+    -- 2. Chọn/chiếu trước Database User tương ứng theo SID 
     DECLARE @DbUserName NVARCHAR(128);
 
     SELECT @DbUserName = dp.name
     FROM sys.database_principals dp
-    WHERE dp.type = 'S'
-      AND dp.sid = SUSER_SID(@Username);
+    WHERE dp.sid = @LoginSid
+      AND dp.type = 'S';
 
     IF @DbUserName IS NULL
         THROW 50001, N'Tài khoản chưa được phân quyền truy cập vào cơ sở dữ liệu QLVT!', 1;
 
-    -- 3. Xác định MANV từ Database User Name (Quy ước: User Name chính là MANV)
+    -- 3. Xác định MANV từ Database User Name 
     DECLARE @MANV INT = TRY_CAST(@DbUserName AS INT);
 
     IF @MANV IS NULL
@@ -77,7 +70,7 @@ BEGIN
             SET @MustChangePassword = 1;
     END
 
-    -- 7. Trả về trực tiếp từ các biến đã tổng hợp (khử hoàn toàn phép JOIN cuối)
+    -- 7. Trả về trực tiếp từ các biến đã tổng hợp 
     SELECT
         @MANV               AS manv,
         @HoTen              AS hoTen,

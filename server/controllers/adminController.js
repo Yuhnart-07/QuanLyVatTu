@@ -40,6 +40,7 @@ exports.createLogin = async (req, res, next) => {
     const { manv, username, password, role } = req.body;
     const adminManv = req.user?.manv;
     const adminUsername = req.user?.username;
+    const adminRole = req.user?.role;
 
     await adminService.createLogin({ 
       manv, 
@@ -47,7 +48,8 @@ exports.createLogin = async (req, res, next) => {
       password, 
       role,
       adminManv,
-      adminUsername
+      adminUsername,
+      adminRole
     });
     res.status(201).json({
       success: true,
@@ -83,11 +85,12 @@ exports.deleteLogin = async (req, res, next) => {
  */
 exports.resetPassword = async (req, res, next) => {
   try {
-    const { username, newPassword } = req.body;
+    const { manv, username, newPassword } = req.body;
     const adminManv = req.user.manv;
     const adminUsername = req.user.username;
 
     await adminService.resetPassword({
+      targetManv: manv,
       targetUsername: username,
       newPassword,
       adminManv,

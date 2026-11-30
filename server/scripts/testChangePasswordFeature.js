@@ -77,7 +77,7 @@ async function runTests() {
 
     // 1.4: Validator Admin đặt lại mật khẩu: chặn username không hợp lệ
     let vError4 = null;
-    validateResetPassword({ body: { username: '  ', newPassword: 'Password123', confirmPassword: 'Password123' } }, {
+    validateResetPassword({ body: { manv: 2, username: '  ', newPassword: 'Password123', confirmPassword: 'Password123' } }, {
       status: (c) => ({ json: (d) => { vError4 = { code: c, ...d }; } })
     }, () => {});
     assert(vError4 && vError4.code === 400 && vError4.errorCode === 'INVALID_USERNAME',
@@ -157,6 +157,7 @@ async function runTests() {
     let adminResetSuccess = false;
     try {
       await adminService.resetPassword({
+        targetManv: 2,
         targetUsername: 'NV_2',
         newPassword: 'TempAdminPass123',
         adminManv: 1,

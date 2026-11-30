@@ -26,7 +26,7 @@ exports.getAllLogins = async () => {
  * @param {Object} param0 { manv, username, password, role }
  * @returns {Promise<boolean>}
  */
-exports.createLogin = async ({ manv, username, password, role, adminManv, adminUsername }) => {
+exports.createLogin = async ({ manv, username, password, role, adminManv, adminUsername, adminRole }) => {
   const pool = await getPool();
   await pool.request()
     .input('MANV', sql.Int, manv)
@@ -35,6 +35,7 @@ exports.createLogin = async ({ manv, username, password, role, adminManv, adminU
     .input('Role', sql.NVarChar(20), role)
     .input('AdminMANV', sql.Int, adminManv || null)
     .input('AdminUsername', sql.NVarChar(50), adminUsername || null)
+    .input('AdminRole', sql.NVarChar(20), adminRole || 'Admin')
     .execute('sp_TaoLogin');
   return true;
 };
@@ -60,9 +61,10 @@ exports.deleteLogin = async (username) => {
  * @param {Object} param0 { targetUsername, newPassword, adminManv, adminUsername }
  * @returns {Promise<boolean>}
  */
-exports.resetPassword = async ({ targetUsername, newPassword, adminManv, adminUsername }) => {
+exports.resetPassword = async ({ targetManv, targetUsername, newPassword, adminManv, adminUsername }) => {
   const pool = await getPool();
   await pool.request()
+    .input('TargetMANV', sql.Int, targetManv)
     .input('TargetUsername', sql.NVarChar(50), targetUsername)
     .input('NewPassword', sql.NVarChar(100), newPassword)
     .input('AdminMANV', sql.Int, adminManv)

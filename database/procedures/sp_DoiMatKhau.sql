@@ -14,13 +14,17 @@ BEGIN
     SET NOCOUNT ON;
 
     -- 1. Xác định Database User, MANV và Role
+    DECLARE @LoginSid VARBINARY(85) = SUSER_SID(@Username);
     DECLARE @DbUserName NVARCHAR(128) = NULL;
     DECLARE @MANV INT = NULL;
 
-    SELECT @DbUserName = dp.name
-    FROM sys.database_principals dp
-    WHERE dp.type = 'S'
-      AND dp.sid = SUSER_SID(@Username);
+    IF @LoginSid IS NOT NULL
+    BEGIN
+        SELECT @DbUserName = dp.name
+        FROM sys.database_principals dp
+        WHERE dp.sid = @LoginSid
+          AND dp.type = 'S';
+    END;
 
     SET @MANV = TRY_CAST(@DbUserName AS INT);
 
