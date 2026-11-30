@@ -145,6 +145,21 @@ BEGIN
 END
 GO
 
+-- ====================================================================================
+-- 6. CHỈ MỤC CHO BẢNG: Nhanvien (Nhân viên)
+-- ====================================================================================
+
+-- 6.1 Covering Index theo Tên + Họ: Hỗ trợ Báo cáo 2.1 (sp_Report_DanhSachNhanVien)
+-- Giữ nguyên cấu trúc cột gốc bảng Nhanvien; INCLUDE các cột hiển thị để tránh Key Lookup
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Nhanvien_TEN_HO' AND object_id = OBJECT_ID(N'dbo.Nhanvien'))
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_Nhanvien_TEN_HO
+    ON dbo.Nhanvien(TEN ASC, HO ASC, MANV ASC)
+    INCLUDE (DIACHI, NGAYSINH, LUONG, GHICHU);
+    PRINT N'  [OK] Tạo Index: IX_Nhanvien_TEN_HO (Covering Index)';
+END
+GO
+
 PRINT N'===========================================================';
 PRINT N'>>> ĐÃ THIẾT LẬP BỘ CHỈ MỤC HIỆU NĂNG CAO THÀNH CÔNG! <<<';
 PRINT N'===========================================================';

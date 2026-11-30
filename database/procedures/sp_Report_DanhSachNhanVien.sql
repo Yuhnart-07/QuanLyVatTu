@@ -1,10 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_Report_DanhSachNhanVien.sql
--- Mô tả: Báo cáo 2.1 - In danh sách nhân viên sắp xếp tăng dần theo Tên + Họ
--- Tham chiếu: De.md Mục II.2.1, PhanTichNghiepVu.md UC07, Rule.md mục 9
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -30,7 +23,7 @@ BEGIN
         nv.NGAYSINH,
         nv.LUONG,
         nv.GHICHU
-    FROM dbo.Nhanvien nv
+    FROM dbo.Nhanvien nv WITH (INDEX=IX_Nhanvien_TEN_HO)
     ORDER BY
         RTRIM(LTRIM(ISNULL(nv.TEN, N''))) COLLATE Vietnamese_CI_AS ASC,
         RTRIM(LTRIM(ISNULL(nv.HO, N''))) COLLATE Vietnamese_CI_AS ASC,

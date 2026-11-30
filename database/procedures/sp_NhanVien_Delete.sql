@@ -37,7 +37,7 @@ BEGIN
     END
 
     -- 2. Thực thi xóa bản ghi
-    DELETE FROM dbo.Nhanvien WITH (INDEX=PK_Nhanvien) WHERE MANV = @MANV;
+    DELETE nv FROM dbo.Nhanvien nv WITH (INDEX=PK_Nhanvien) WHERE nv.MANV = @MANV;
 END;
 GO
 

@@ -18,14 +18,15 @@ BEGIN
     SET NOCOUNT ON;
 
     -- Cập nhật bản ghi 
-    UPDATE dbo.Nhanvien WITH (INDEX=PK_Nhanvien)
+    UPDATE nv
     SET HO = @HO,
         TEN = @TEN,
         DIACHI = @DIACHI,
         NGAYSINH = @NGAYSINH,
         LUONG = @LUONG,
         GHICHU = @GHICHU
-    WHERE MANV = @MANV;
+    FROM dbo.Nhanvien nv WITH (INDEX=PK_Nhanvien)
+    WHERE nv.MANV = @MANV;
 END;
 GO
 
