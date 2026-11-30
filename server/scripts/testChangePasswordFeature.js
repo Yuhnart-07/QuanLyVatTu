@@ -75,13 +75,13 @@ async function runTests() {
     assert(vError3 && vError3.code === 400 && vError3.errorCode === 'PASSWORD_MISMATCH',
       'Validator chặn khi mật khẩu xác nhận không khớp');
 
-    // 1.4: Validator Admin đặt lại mật khẩu: chặn MANV không hợp lệ
+    // 1.4: Validator Admin đặt lại mật khẩu: chặn username không hợp lệ
     let vError4 = null;
-    validateResetPassword({ body: { manv: -5, newPassword: 'Password123', confirmPassword: 'Password123' } }, {
+    validateResetPassword({ body: { username: '  ', newPassword: 'Password123', confirmPassword: 'Password123' } }, {
       status: (c) => ({ json: (d) => { vError4 = { code: c, ...d }; } })
     }, () => {});
-    assert(vError4 && vError4.code === 400 && vError4.errorCode === 'INVALID_MANV',
-      'Validator Admin Reset chặn khi MANV <= 0');
+    assert(vError4 && vError4.code === 400 && vError4.errorCode === 'INVALID_USERNAME',
+      'Validator Admin Reset chặn khi username rỗng hoặc không hợp lệ');
 
     // --------------------------------------------------------------------------------
     // TEST SUITE 2: ĐỔI MẬT KHẨU CÁ NHÂN (sp_DoiMatKhau)
@@ -153,11 +153,11 @@ async function runTests() {
     // --------------------------------------------------------------------------------
     console.log('\n👉 [4/6] Kiểm thử Quản trị viên (Admin) đặt lại mật khẩu cho nhân viên...');
 
-    // 4.1: Admin (MANV: 1, NV_1) đặt lại mật khẩu cho nhân viên (MANV: 2, NV_2)
+    // 4.1: Admin (MANV: 1, NV_1) đặt lại mật khẩu cho tài khoản NV_2
     let adminResetSuccess = false;
     try {
       await adminService.resetPassword({
-        targetManv: 2,
+        targetUsername: 'NV_2',
         newPassword: 'TempAdminPass123',
         adminManv: 1,
         adminUsername: 'NV_1'
@@ -166,7 +166,7 @@ async function runTests() {
     } catch (err) {
       console.error(err);
     }
-    assert(adminResetSuccess, 'Admin đặt lại mật khẩu thành công cho nhân viên MANV = 2');
+    assert(adminResetSuccess, 'Admin đặt lại mật khẩu thành công cho tài khoản NV_2');
 
     // 4.2: Kiểm tra Hộp đen ghi nhận đúng cả Mã NV của nhân viên và Mã NV của Admin
     const auditLogsAfterReset = await authService.getPasswordAuditLogs('NV_2');

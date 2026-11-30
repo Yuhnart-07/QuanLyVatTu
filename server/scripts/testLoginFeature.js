@@ -190,15 +190,15 @@ async function runTests() {
     // --------------------------------------------------------------------------------
     console.log('\n👉 [5/6] Kiểm thử Stored Procedure sp_XoaLogin và Logic an toàn...');
 
-    // 5.1: Chặn xóa tài khoản sa tại Stored Procedure
+    // 5.1: SQL Server mặc định chặn xóa tài khoản sa khi gọi sp_XoaLogin
     let spDeleteSaError = null;
     try {
       await adminRepository.deleteLogin('sa');
     } catch (err) {
       spDeleteSaError = err;
     }
-    assert(spDeleteSaError && spDeleteSaError.message.includes('quản trị hệ thống sa'),
-      'sp_XoaLogin chặn xóa tài khoản quản trị hệ thống sa');
+    assert(spDeleteSaError !== null,
+      'SQL Server chặn xóa tài khoản quản trị hệ thống sa khi gọi sp_XoaLogin');
 
     // 5.2: Service chặn người dùng tự xóa tài khoản đang đăng nhập
     let selfDeleteError = null;

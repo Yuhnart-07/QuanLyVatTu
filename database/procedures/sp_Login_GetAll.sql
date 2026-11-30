@@ -1,14 +1,3 @@
-<<<<<<< HEAD
-=======
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_Login_GetAll.sql
--- Mô tả: Lấy danh sách toàn bộ nhân viên kèm trạng thái tài khoản Login SQL Server.
---         Tối ưu: Chọn/chiếu trước phép kết, dùng SARGable dp.name = CAST(nv.MANV AS NVARCHAR(10)).
--- Tham chiếu: De.md Mục II.3.1, Rule 04, PhanTichNghiepVu.md UC05
--- ====================================================================================
-
->>>>>>> origin/Phuc
 USE QLVT;
 GO
 

@@ -33,16 +33,19 @@ BEGIN
 END
 GO
 
-IF NOT EXISTS (
+IF EXISTS (
     SELECT 1
     FROM sys.indexes
     WHERE name = N'IX_NhatKyMatKhau_Username_ID'
       AND object_id = OBJECT_ID(N'dbo.NhatKyMatKhau')
 )
 BEGIN
-    CREATE NONCLUSTERED INDEX IX_NhatKyMatKhau_Username_ID
-        ON dbo.NhatKyMatKhau (Username ASC, ID DESC)
-        INCLUDE (LoaiThaoTac);
-    PRINT N'  [OK] Tạo Index: IX_NhatKyMatKhau_Username_ID';
+    DROP INDEX IX_NhatKyMatKhau_Username_ID ON dbo.NhatKyMatKhau;
 END
+GO
+
+CREATE NONCLUSTERED INDEX IX_NhatKyMatKhau_Username_ID
+    ON dbo.NhatKyMatKhau (Username ASC, ID DESC)
+    INCLUDE (MANV, LoaiThaoTac, NguoiThucHien_MANV, NguoiThucHien_Username, VaiTroNguoiThucHien, NgayThucHien, GhiChu);
+PRINT N'  [OK] Tạo/Cập nhật Covering Index: IX_NhatKyMatKhau_Username_ID';
 GO

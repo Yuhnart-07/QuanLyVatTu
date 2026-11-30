@@ -54,16 +54,16 @@ exports.deleteLogin = async (username) => {
 };
 
 /**
- * Quản trị viên (Admin) đặt lại mật khẩu cho nhân viên
- * Bắt buộc ghi nhận cả Mã NV của nhân viên được đổi và Mã NV của Admin thực hiện
+ * Quản trị viên (Admin) đặt lại mật khẩu cho nhân viên theo tên Login
+ * Bắt buộc ghi nhận cả tài khoản được đổi và Mã NV của Admin thực hiện
  * Gọi Stored Procedure: sp_Admin_ResetPassword
- * @param {Object} param0 { targetManv, newPassword, adminManv, adminUsername }
+ * @param {Object} param0 { targetUsername, newPassword, adminManv, adminUsername }
  * @returns {Promise<boolean>}
  */
-exports.resetPassword = async ({ targetManv, newPassword, adminManv, adminUsername }) => {
+exports.resetPassword = async ({ targetUsername, newPassword, adminManv, adminUsername }) => {
   const pool = await getPool();
   await pool.request()
-    .input('TargetMANV', sql.Int, targetManv)
+    .input('TargetUsername', sql.NVarChar(50), targetUsername)
     .input('NewPassword', sql.NVarChar(100), newPassword)
     .input('AdminMANV', sql.Int, adminManv)
     .input('AdminUsername', sql.NVarChar(50), adminUsername)

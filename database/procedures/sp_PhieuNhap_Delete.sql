@@ -1,15 +1,3 @@
-<<<<<<< HEAD
-=======
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_PhieuNhap_Delete.sql
--- Mô tả: Xóa phiếu nhập kho (RULE 02)
---         (Tồn kho Vattu.Soluongton được quản lý tại Đơn đặt hàng theo Hướng 2, không trừ trùng khi xóa Phiếu nhập)
--- Người phụ trách: Thành viên 2 (Nhập kho)
--- Tham chiếu: docs/03-BUSINESS_MODULES.md
--- ====================================================================================
-
->>>>>>> origin/Phuc
 USE QLVT;
 GO
 
@@ -38,7 +26,6 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-<<<<<<< HEAD
         -- Hoàn tác trừ tồn kho (Quy tắc 1: lọc CTPN theo @MAPN trước khi kết)
         UPDATE vt
         SET vt.Soluongton = vt.Soluongton - ct.SOLUONG
@@ -50,9 +37,6 @@ BEGIN
         ) ct ON vt.MAVT = ct.MAVT;
 
         -- Xóa chi tiết CTPN
-=======
-        -- Xóa chi tiết CTPN (không trừ tồn kho để tránh lệch tồn đang quản lý ở Đơn đặt hàng)
->>>>>>> origin/Phuc
         DELETE FROM dbo.CTPN WHERE MAPN = @MAPN;
 
         -- Xóa phiếu Master PhieuNhap

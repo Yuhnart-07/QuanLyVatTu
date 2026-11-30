@@ -114,17 +114,25 @@ function validateDeleteLogin(req, res, next) {
 
 /**
  * Validate dữ liệu yêu cầu đặt lại mật khẩu cho nhân viên (Mục 3.1)
- * Kiểm tra các trường: manv, newPassword, confirmPassword
+ * Kiểm tra các trường: username, newPassword, confirmPassword
  */
 function validateResetPassword(req, res, next) {
-  const { manv, newPassword, confirmPassword } = req.body;
+  const { username, newPassword, confirmPassword } = req.body;
 
-  const parsedManv = parseInt(manv, 10);
-  if (!manv || isNaN(parsedManv) || parsedManv <= 0) {
+  if (!username || typeof username !== 'string' || !username.trim()) {
     return res.status(400).json({
       success: false,
-      errorCode: 'INVALID_MANV',
-      message: 'Mã nhân viên cần đặt lại mật khẩu không hợp lệ.'
+      errorCode: 'INVALID_USERNAME',
+      message: 'Tên đăng nhập cần đặt lại mật khẩu không hợp lệ.'
+    });
+  }
+
+  const trimmedUsername = username.trim();
+  if (trimmedUsername.length < 3 || trimmedUsername.length > 50 || !/^[a-zA-Z0-9_]+$/.test(trimmedUsername)) {
+    return res.status(400).json({
+      success: false,
+      errorCode: 'INVALID_USERNAME',
+      message: 'Tên đăng nhập cần đặt lại mật khẩu không hợp lệ.'
     });
   }
 
@@ -152,7 +160,7 @@ function validateResetPassword(req, res, next) {
     });
   }
 
-  req.body.manv = parsedManv;
+  req.body.username = trimmedUsername;
   next();
 }
 

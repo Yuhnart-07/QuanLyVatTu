@@ -1,10 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_Admin_ResetPassword.sql
--- Mô tả: Quản trị viên (Admin) đặt lại mật mã cho nhân viên tại Mục 3.1 (/admin/logins).
---         Tối ưu: Dùng Index PK_Nhanvien, SARGable dp.name = @DbUserName và chọn trước kết sau.
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -13,7 +6,7 @@ IF OBJECT_ID('dbo.sp_Admin_ResetPassword', 'P') IS NOT NULL
 GO
 
 CREATE PROCEDURE dbo.sp_Admin_ResetPassword
-    @TargetMANV       INT,
+    @TargetUsername   NVARCHAR(50),
     @NewPassword      NVARCHAR(100),
     @AdminMANV        INT,
     @AdminUsername    NVARCHAR(50)
@@ -21,31 +14,18 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1. Kiểm tra nhân viên tồn tại (dùng PK_Nhanvien)
-    IF NOT EXISTS (SELECT 1 FROM dbo.Nhanvien WITH (INDEX = PK_Nhanvien) WHERE MANV = @TargetMANV)
-        THROW 50001, N'Mã nhân viên không tồn tại trong hệ thống.', 1;
+    -- 1. Xác định MANV từ Database User theo SID của Login (khử hoàn toàn phép JOIN)
+    DECLARE @TargetMANV INT = NULL;
 
-    -- 2. Chọn lọc Database User trước theo tên MANV (SARGable) rồi kết nối lấy Server Login
-    DECLARE @DbUserName NVARCHAR(20) = CAST(@TargetMANV AS NVARCHAR(10));
-    DECLARE @TargetUsername NVARCHAR(50) = NULL;
+    SELECT @TargetMANV = TRY_CAST(dp.name AS INT)
+    FROM sys.database_principals dp
+    WHERE dp.sid = SUSER_SID(@TargetUsername)
+      AND dp.type = 'S';
 
-    SELECT @TargetUsername = sp.name
-    FROM (
-        SELECT sid
-        FROM sys.database_principals
-        WHERE name = @DbUserName
-          AND type = 'S'
-    ) dp
-    INNER JOIN (
-        SELECT sid, name
-        FROM sys.server_principals
-        WHERE type = 'S'
-    ) sp ON dp.sid = sp.sid;
+    IF @TargetMANV IS NULL
+        THROW 50001, N'Tài khoản đăng nhập không tồn tại hoặc chưa được phân quyền trong hệ thống.', 1;
 
-    IF @TargetUsername IS NULL
-        THROW 50001, N'Nhân viên này chưa được cấp tài khoản đăng nhập trên hệ thống.', 1;
-
-    -- 3. Thực thi đổi mật khẩu qua ALTER LOGIN
+    -- 2. Thực thi đổi mật khẩu qua ALTER LOGIN
     DECLARE @SqlCmd NVARCHAR(500);
     SET @SqlCmd = N'ALTER LOGIN ' + QUOTENAME(@TargetUsername)
                 + N' WITH PASSWORD = ' + QUOTENAME(@NewPassword, '''') + N';';
@@ -57,7 +37,7 @@ BEGIN
         THROW 50001, N'Không thể đặt lại mật khẩu. Mật khẩu mới có thể không đạt yêu cầu bảo mật SQL Server.', 1;
     END CATCH
 
-    -- 4. Tự động ghi nhận vào Hộp Đen Minh Bạch (NhatKyMatKhau)
+    -- 3. Tự động ghi nhận vào Hộp Đen Minh Bạch (NhatKyMatKhau)
     INSERT INTO dbo.NhatKyMatKhau (
         MANV,
         Username,

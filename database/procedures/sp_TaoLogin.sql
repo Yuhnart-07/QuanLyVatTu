@@ -1,12 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_TaoLogin.sql
--- Mô tả: Khởi tạo tài khoản SQL Server Login, tạo Database User và phân quyền (5 bước chuẩn).
---         Tối ưu: Chuẩn hóa SARGable theo @DbUserName, dùng Index PK_Nhanvien,
---         bỏ validate @Role trùng với Validator, sửa lỗi ghi đúng VaiTroNguoiThucHien.
--- Tham chiếu: De.md Mục II.3.1, Rule 04, PhanTichNghiepVu.md UC05
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -33,14 +24,20 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM dbo.Nhanvien WITH (INDEX = PK_Nhanvien) WHERE MANV = @MANV)
         THROW 50001, N'Mã nhân viên không tồn tại trong hệ thống.', 1;
 
-    -- 2. Kiểm tra nhân viên đã có tài khoản đăng nhập chưa (SARGable theo dp.name = @DbUserName)
+    -- 2. Kiểm tra nhân viên đã có tài khoản đăng nhập chưa (Chọn/chiếu trước, kết sau, SARGable theo @DbUserName)
     IF EXISTS (
         SELECT 1
-        FROM sys.database_principals dp
-        INNER JOIN sys.server_principals sp ON dp.sid = sp.sid
-        WHERE dp.name = @DbUserName
-          AND dp.type = 'S'
-          AND sp.type = 'S'
+        FROM (
+            SELECT sid
+            FROM sys.database_principals
+            WHERE name = @DbUserName
+              AND type = 'S'
+        ) dp
+        INNER JOIN (
+            SELECT sid
+            FROM sys.server_principals
+            WHERE type = 'S'
+        ) sp ON dp.sid = sp.sid
     )
         THROW 50001, N'Nhân viên này đã được cấp tài khoản đăng nhập trên hệ thống.', 1;
 

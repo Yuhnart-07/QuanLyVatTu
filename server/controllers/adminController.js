@@ -83,12 +83,12 @@ exports.deleteLogin = async (req, res, next) => {
  */
 exports.resetPassword = async (req, res, next) => {
   try {
-    const { manv, newPassword } = req.body;
+    const { username, newPassword } = req.body;
     const adminManv = req.user.manv;
     const adminUsername = req.user.username;
 
     await adminService.resetPassword({
-      targetManv: manv,
+      targetUsername: username,
       newPassword,
       adminManv,
       adminUsername
@@ -96,7 +96,7 @@ exports.resetPassword = async (req, res, next) => {
 
     res.json({
       success: true,
-      message: `Đã đặt lại mật khẩu cho nhân viên (Mã NV: ${manv}) thành công! Mật khẩu mới có hiệu lực ngay.`
+      message: `Đã đặt lại mật khẩu cho tài khoản "${username}" thành công! Mật khẩu mới có hiệu lực ngay.`
     });
   } catch (err) {
     next(err);

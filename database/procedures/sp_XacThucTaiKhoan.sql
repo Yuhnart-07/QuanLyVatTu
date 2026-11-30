@@ -21,9 +21,6 @@ BEGIN
     -- 1. Lấy chính xác Login Name đang mở kết nối hiện tại
     DECLARE @Username NVARCHAR(128) = SUSER_SNAME();
 
-    IF @Username IS NULL OR LTRIM(RTRIM(@Username)) = N''
-        THROW 50001, N'Không thể xác định tài khoản đăng nhập từ kết nối SQL Server.', 1;
-
     -- 2. Chọn/chiếu trước Database User tương ứng theo SID (RULE 04)
     DECLARE @DbUserName NVARCHAR(128);
 

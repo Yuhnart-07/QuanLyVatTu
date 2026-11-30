@@ -1,11 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_NhatKyMatKhau_GetByUsername.sql
--- Mô tả: Truy vấn toàn bộ nhật ký biến động mật khẩu (Hộp Đen Minh Bạch) của tài khoản.
---         Tối ưu: Chọn/chiếu trước trên NhatKyMatKhau (WITH INDEX = IX_NhatKyMatKhau_Username_ID)
---         và Nhanvien (WITH INDEX = PK_Nhanvien) trước khi JOIN.
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -44,7 +36,10 @@ BEGIN
         nk.LoaiThaoTac,
         nk.NguoiThucHien_MANV,
         nk.NguoiThucHien_Username,
-        ISNULL(RTRIM(LTRIM(CONCAT(nv.HO, ' ', nv.TEN))), nk.NguoiThucHien_Username) AS NguoiThucHien_HoTen,
+        CASE
+            WHEN nv.MANV IS NOT NULL THEN RTRIM(nv.HO) + N' ' + RTRIM(nv.TEN)
+            ELSE nk.NguoiThucHien_Username
+        END AS NguoiThucHien_HoTen,
         nk.VaiTroNguoiThucHien,
         CONVERT(VARCHAR(19), nk.NgayThucHien, 120) AS NgayThucHien,
         nk.GhiChu
