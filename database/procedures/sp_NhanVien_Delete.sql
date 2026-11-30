@@ -19,36 +19,26 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1. Kiểm tra tồn tại nhân viên
-    IF NOT EXISTS (SELECT 1 FROM dbo.Nhanvien WHERE MANV = @MANV)
-    BEGIN
-        THROW 50001, N'Không tìm thấy nhân viên cần xóa.', 1;
-        RETURN;
-    END
+    -- 1. Chặn xóa nếu đã lập Đơn đặt hàng, Phiếu nhập hoặc Phiếu xuất (BR11)
+    -- (Kiểm tra tồn tại MANV đã được thực hiện ở tầng Service trước khi gọi SP)
+    DECLARE @LyDo NVARCHAR(500) = N'';
+    IF EXISTS (SELECT 1 FROM dbo.DatHang WITH (INDEX=IX_DatHang_MANV) WHERE MANV = @MANV)
+        SET @LyDo = @LyDo + N', Đơn đặt hàng';
+    IF EXISTS (SELECT 1 FROM dbo.PhieuNhap WITH (INDEX=IX_PhieuNhap_MANV) WHERE MANV = @MANV)
+        SET @LyDo = @LyDo + N', Phiếu nhập';
+    IF EXISTS (SELECT 1 FROM dbo.PhieuXuat WITH (INDEX=IX_PhieuXuat_MANV) WHERE MANV = @MANV)
+        SET @LyDo = @LyDo + N', Phiếu xuất';
 
-    -- 2. Chặn xóa nếu đã lập Đơn đặt hàng, Phiếu nhập hoặc Phiếu xuất (BR11)
-    IF EXISTS (SELECT 1 FROM dbo.DatHang WHERE MANV = @MANV)
-       OR EXISTS (SELECT 1 FROM dbo.PhieuNhap WHERE MANV = @MANV)
-       OR EXISTS (SELECT 1 FROM dbo.PhieuXuat WHERE MANV = @MANV)
+    IF @LyDo <> N''
     BEGIN
-        DECLARE @LyDo NVARCHAR(500) = N'';
-        IF EXISTS (SELECT 1 FROM dbo.DatHang WHERE MANV = @MANV)
-            SET @LyDo = @LyDo + N', Đơn đặt hàng';
-        IF EXISTS (SELECT 1 FROM dbo.PhieuNhap WHERE MANV = @MANV)
-            SET @LyDo = @LyDo + N', Phiếu nhập';
-        IF EXISTS (SELECT 1 FROM dbo.PhieuXuat WHERE MANV = @MANV)
-            SET @LyDo = @LyDo + N', Phiếu xuất';
-        
-        IF LEN(@LyDo) > 2
-            SET @LyDo = SUBSTRING(@LyDo, 3, LEN(@LyDo) - 2);
-
+        SET @LyDo = SUBSTRING(@LyDo, 3, LEN(@LyDo) - 2);
         DECLARE @ErrMsg NVARCHAR(600) = N'Không thể xóa nhân viên này do đã lập ' + @LyDo + N'.';
         THROW 50001, @ErrMsg, 1;
         RETURN;
     END
 
-    -- 3. Thực thi xóa bản ghi
-    DELETE FROM dbo.Nhanvien WHERE MANV = @MANV;
+    -- 2. Thực thi xóa bản ghi
+    DELETE FROM dbo.Nhanvien WITH (INDEX=PK_Nhanvien) WHERE MANV = @MANV;
 END;
 GO
 

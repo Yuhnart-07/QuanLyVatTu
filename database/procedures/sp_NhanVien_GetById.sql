@@ -19,7 +19,7 @@ BEGIN
         NGAYSINH, 
         LUONG, 
         GHICHU 
-    FROM dbo.Nhanvien 
+    FROM dbo.Nhanvien WITH (INDEX=PK_Nhanvien)
     WHERE MANV = @MANV;
 END;
 GO

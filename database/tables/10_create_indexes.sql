@@ -125,7 +125,17 @@ BEGIN
 END
 GO
 
--- 5.2 Index theo MAVT trong CTPX: Tối ưu tính toán tổng lượng xuất kho của từng vật tư
+-- 5.2 Index khóa ngoại MANV trong PhieuXuat: Tối ưu kiểm tra chứng từ theo nhân viên
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_PhieuXuat_MANV' AND object_id = OBJECT_ID(N'dbo.PhieuXuat'))
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_PhieuXuat_MANV 
+    ON dbo.PhieuXuat(MANV) 
+    INCLUDE (MAPX, NGAY, HOTENKH);
+    PRINT N'  [OK] Tạo Index: IX_PhieuXuat_MANV';
+END
+GO
+
+-- 5.3 Index theo MAVT trong CTPX: Tối ưu tính toán tổng lượng xuất kho của từng vật tư
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_CTPX_MAVT' AND object_id = OBJECT_ID(N'dbo.CTPX'))
 BEGIN
     CREATE NONCLUSTERED INDEX IX_CTPX_MAVT 

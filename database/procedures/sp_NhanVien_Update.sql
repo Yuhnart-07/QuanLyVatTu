@@ -17,22 +17,8 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1. Kiểm tra tồn tại nhân viên
-    IF NOT EXISTS (SELECT 1 FROM dbo.Nhanvien WHERE MANV = @MANV)
-    BEGIN
-        THROW 50001, N'Không tìm thấy nhân viên cần cập nhật.', 1;
-        RETURN;
-    END
-
-    -- 2. Kiểm tra lương tối thiểu 5,000,000 VNĐ
-    IF @LUONG IS NOT NULL AND @LUONG < 5000000
-    BEGIN
-        THROW 50001, N'Lương nhân viên phải tối thiểu từ 5,000,000 VNĐ.', 1;
-        RETURN;
-    END
-
-    -- 3. Cập nhật bản ghi
-    UPDATE dbo.Nhanvien
+    -- Cập nhật bản ghi (tồn tại MANV đã kiểm tra ở tầng Service, lương tối thiểu đã kiểm tra ở tầng trên & CK_Nhanvien_Luong)
+    UPDATE dbo.Nhanvien WITH (INDEX=PK_Nhanvien)
     SET HO = @HO,
         TEN = @TEN,
         DIACHI = @DIACHI,

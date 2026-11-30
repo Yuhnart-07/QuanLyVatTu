@@ -17,21 +17,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1. Kiểm tra trùng khóa chính MANV
-    IF EXISTS (SELECT 1 FROM dbo.Nhanvien WHERE MANV = @MANV)
-    BEGIN
-        THROW 50001, N'Mã nhân viên đã tồn tại trong hệ thống.', 1;
-        RETURN;
-    END
-
-    -- 2. Kiểm tra lương tối thiểu 5,000,000 VNĐ
-    IF @LUONG IS NOT NULL AND @LUONG < 5000000
-    BEGIN
-        THROW 50001, N'Lương nhân viên phải tối thiểu từ 5,000,000 VNĐ.', 1;
-        RETURN;
-    END
-
-    -- 3. Thêm mới bản ghi
+    -- Thực hiện thêm mới (PK_Nhanvien và CK_Nhanvien_Luong được đảm bảo bởi ràng buộc bảng & tầng trên)
     INSERT INTO dbo.Nhanvien (MANV, HO, TEN, DIACHI, NGAYSINH, LUONG, GHICHU)
     VALUES (@MANV, @HO, @TEN, @DIACHI, @NGAYSINH, @LUONG, @GHICHU);
 END;
