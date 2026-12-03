@@ -31,13 +31,27 @@ function assert(condition, testName) {
   }
 }
 
+async function cleanupLoginFixtures(pool) {
+  try { await pool.request().input('LoginName', sql.NVarChar(50), 'TEST_ADMIN_NV9921').execute('sp_XoaLogin'); } catch (_) {}
+  try { await pool.request().input('LoginName', sql.NVarChar(50), 'TEST_STAFF_NV9922').execute('sp_XoaLogin'); } catch (_) {}
+  try { await pool.request().query('DELETE FROM dbo.Nhanvien WHERE MANV IN (9921, 9922)'); } catch (_) {}
+}
+
 async function runTests() {
   console.log('======================================================================');
   console.log('🧪 BẮT ĐẦU KIỂM THỬ TỰ ĐỘNG CHỨC NĂNG TẠO / XÓA LOGIN (MỤC 3.1)');
   console.log('======================================================================\n');
 
+  let pool = null;
+
   try {
-    const pool = await getPool();
+    pool = await getPool();
+    await cleanupLoginFixtures(pool);
+    await pool.request().query(`
+      INSERT INTO dbo.Nhanvien (MANV, HO, TEN, LUONG) VALUES
+        (9921, N'Test Login', N'Admin', 8000000),
+        (9922, N'Test Login', N'Staff', 7000000);
+    `);
 
     // --------------------------------------------------------------------------------
     // TEST SUITE 1: TẦNG VALIDATOR (LỚP 2 VALIDATION)
@@ -109,7 +123,7 @@ async function runTests() {
     // 3.1: Chặn trùng tên đăng nhập đã có (ví dụ: NV_1 đã tồn tại)
     let duplicateLoginError = null;
     try {
-      await adminRepository.createLogin({ manv: 10, username: 'NV_1', password: 'password123', role: 'Nhanvien' });
+      await adminRepository.createLogin({ manv: 9921, username: 'NV_1', password: 'password123', role: 'Nhanvien' });
     } catch (err) {
       duplicateLoginError = err;
     }
@@ -126,62 +140,58 @@ async function runTests() {
     assert(duplicateEmployeeError && duplicateEmployeeError.message.includes('Nhân viên này đã được cấp tài khoản'),
       'sp_TaoLogin chặn cấp thêm tài khoản cho nhân viên đã có Login (MANV: 1)');
 
-    // Dọn dẹp tài khoản kiểm thử trước khi chạy (nếu có sót lại từ trước)
-    try { await adminRepository.deleteLogin('TEST_ADMIN_NV10'); } catch (e) {}
-    try { await adminRepository.deleteLogin('TEST_STAFF_NV11'); } catch (e) {}
-
-    // 3.3: Tạo tài khoản Admin mới cho NV 10 (theo quy ước Database User name là "10")
+    // 3.3: Tạo tài khoản Admin mới cho NV test 9921 (theo quy ước Database User name là "9921")
     await adminRepository.createLogin({
-      manv: 10,
-      username: 'TEST_ADMIN_NV10',
+      manv: 9921,
+      username: 'TEST_ADMIN_NV9921',
       password: 'Password@123',
       role: 'Admin'
     });
 
-    // Kiểm tra Database User được tạo đúng tên là MANV ("10")
-    const checkUser10 = await pool.request().query(`
+    // Kiểm tra Database User được tạo đúng tên là MANV ("9921")
+    const checkUser9921 = await pool.request().query(`
       SELECT dp.name AS DbUserName, sp.name AS LoginName, role_dp.name AS RoleName
       FROM sys.database_principals dp
       JOIN sys.server_principals sp ON dp.sid = sp.sid
       LEFT JOIN sys.database_role_members drm ON dp.principal_id = drm.member_principal_id
       LEFT JOIN sys.database_principals role_dp ON drm.role_principal_id = role_dp.principal_id
-      WHERE sp.name = 'TEST_ADMIN_NV10'
+      WHERE sp.name = 'TEST_ADMIN_NV9921'
     `);
-    assert(checkUser10.recordset.length > 0 && checkUser10.recordset[0].DbUserName === '10',
-      'Quy ước chuẩn: Tên Database User được tạo chính xác là MÃ NV ("10")');
-    assert(checkUser10.recordset[0].RoleName === 'Admin',
-      'Database User "10" được đưa vào nhóm quyền [Admin]');
+    assert(checkUser9921.recordset.length > 0 && checkUser9921.recordset[0].DbUserName === '9921',
+      'Quy ước chuẩn: Tên Database User được tạo chính xác là MÃ NV ("9921")');
+    assert(checkUser9921.recordset[0].RoleName === 'Admin',
+      'Database User "9921" được đưa vào nhóm quyền [Admin]');
 
     // Kiểm tra Bước 5: Tài khoản Admin được cấp server role securityadmin
     const checkSecAdmin = await pool.request().query(`
-      SELECT IS_SRVROLEMEMBER('securityadmin', 'TEST_ADMIN_NV10') AS IsSecAdmin
+      SELECT IS_SRVROLEMEMBER('securityadmin', 'TEST_ADMIN_NV9921') AS IsSecAdmin
     `);
     assert(checkSecAdmin.recordset[0].IsSecAdmin === 1,
-      'Bước 5 chuẩn: Tài khoản Admin TEST_ADMIN_NV10 được cấp server role [securityadmin]');
+      'Bước 5 chuẩn: Tài khoản Admin TEST_ADMIN_NV9921 được cấp server role [securityadmin]');
 
-    // 3.4: Tạo tài khoản Nhân viên mới cho NV 11
+    // 3.4: Tạo tài khoản Nhân viên mới cho NV test 9922
     await adminRepository.createLogin({
-      manv: 11,
-      username: 'TEST_STAFF_NV11',
+      manv: 9922,
+      username: 'TEST_STAFF_NV9922',
       password: 'Password@123',
       role: 'Nhanvien'
     });
 
     const checkSecStaff = await pool.request().query(`
-      SELECT IS_SRVROLEMEMBER('securityadmin', 'TEST_STAFF_NV11') AS IsSecAdmin
+      SELECT IS_SRVROLEMEMBER('securityadmin', 'TEST_STAFF_NV9922') AS IsSecAdmin
     `);
     assert(checkSecStaff.recordset[0].IsSecAdmin === 0,
-      'Bước 5 chuẩn: Tài khoản Nhân viên TEST_STAFF_NV11 tuyệt đối KHÔNG được cấp [securityadmin]');
+      'Bước 5 chuẩn: Tài khoản Nhân viên TEST_STAFF_NV9922 tuyệt đối KHÔNG được cấp [securityadmin]');
 
     // --------------------------------------------------------------------------------
     // TEST SUITE 4: XÁC THỰC ĐĂNG NHẬP NGAY BẰNG KẾT NỐI TRỰC TIẾP + sp_XacThucTaiKhoan
     // --------------------------------------------------------------------------------
     console.log('\n👉 [4/6] Kiểm thử Đăng nhập tài khoản vừa tạo bằng kết nối trực tiếp + sp_XacThucTaiKhoan...');
 
-    const authUser = await authService.authenticate('TEST_ADMIN_NV10', 'Password@123');
+    const authUser = await authService.authenticate('TEST_ADMIN_NV9921', 'Password@123');
 
-    assert(authUser && authUser.manv === 10,
-      'Tài khoản mới tạo TEST_ADMIN_NV10 đăng nhập thành công, trích xuất chính xác MANV = 10');
+    assert(authUser && authUser.manv === 9921,
+      'Tài khoản mới tạo TEST_ADMIN_NV9921 đăng nhập thành công, trích xuất chính xác MANV = 9921');
     assert(authUser && authUser.role === 'Admin',
       'Phiên làm việc xác nhận đúng vai trò Admin');
 
@@ -210,24 +220,24 @@ async function runTests() {
     assert(selfDeleteError && selfDeleteError.message.includes('tự xóa tài khoản đang đăng nhập'),
       'Service chặn người dùng tự xóa tài khoản của chính mình trong phiên làm việc');
 
-    // 5.3: Xóa thành công tài khoản kiểm thử TEST_ADMIN_NV10
-    await adminService.deleteLogin('TEST_ADMIN_NV10', { username: 'NV_1' });
-    const checkDeleted10 = await pool.request().query(`
-      SELECT COUNT(*) AS Cnt FROM sys.server_principals WHERE name = 'TEST_ADMIN_NV10'
+    // 5.3: Xóa thành công tài khoản kiểm thử TEST_ADMIN_NV9921
+    await adminService.deleteLogin('TEST_ADMIN_NV9921', { username: 'NV_1' });
+    const checkDeleted9921 = await pool.request().query(`
+      SELECT COUNT(*) AS Cnt FROM sys.server_principals WHERE name = 'TEST_ADMIN_NV9921'
     `);
-    const checkDeletedUser10 = await pool.request().query(`
-      SELECT COUNT(*) AS Cnt FROM sys.database_principals WHERE name = '10'
+    const checkDeletedUser9921 = await pool.request().query(`
+      SELECT COUNT(*) AS Cnt FROM sys.database_principals WHERE name = '9921'
     `);
-    assert(checkDeleted10.recordset[0].Cnt === 0 && checkDeletedUser10.recordset[0].Cnt === 0,
-      'sp_XoaLogin thu hồi sạch: Xóa Server Login và xóa Database User "10"');
+    assert(checkDeleted9921.recordset[0].Cnt === 0 && checkDeletedUser9921.recordset[0].Cnt === 0,
+      'sp_XoaLogin thu hồi sạch: Xóa Server Login và xóa Database User "9921"');
 
-    // 5.4: Xóa thành công tài khoản kiểm thử TEST_STAFF_NV11
-    await adminService.deleteLogin('TEST_STAFF_NV11', { username: 'NV_1' });
-    const checkDeleted11 = await pool.request().query(`
-      SELECT COUNT(*) AS Cnt FROM sys.server_principals WHERE name = 'TEST_STAFF_NV11'
+    // 5.4: Xóa thành công tài khoản kiểm thử TEST_STAFF_NV9922
+    await adminService.deleteLogin('TEST_STAFF_NV9922', { username: 'NV_1' });
+    const checkDeleted9922 = await pool.request().query(`
+      SELECT COUNT(*) AS Cnt FROM sys.server_principals WHERE name = 'TEST_STAFF_NV9922'
     `);
-    assert(checkDeleted11.recordset[0].Cnt === 0,
-      'Xóa sạch tài khoản kiểm thử TEST_STAFF_NV11, bảo toàn CSDL');
+    assert(checkDeleted9922.recordset[0].Cnt === 0,
+      'Xóa sạch tài khoản kiểm thử TEST_STAFF_NV9922, bảo toàn CSDL');
 
     // --------------------------------------------------------------------------------
     // TEST SUITE 6: PHÂN QUYỀN CHẶN NHÓM NHANVIEN (403 FORBIDDEN)
@@ -264,11 +274,14 @@ async function runTests() {
     console.log(`🎉 TỔNG KẾT: ĐẠT ${passedTests}/${totalTests} KIỂM THỬ (${Math.round((passedTests / totalTests) * 100)}% SUCCESS)`);
     console.log('======================================================================\n');
 
-    process.exit(0);
-
   } catch (err) {
     console.error('\n❌ LỖI TRONG QUÁ TRÌNH KIỂM THỬ:', err);
-    process.exit(1);
+    process.exitCode = 1;
+  } finally {
+    if (pool) {
+      await cleanupLoginFixtures(pool);
+    }
+    process.exit(passedTests === totalTests && !process.exitCode ? 0 : 1);
   }
 }
 

@@ -23,26 +23,28 @@ function errorMiddleware(err, req, res, next) {
   }
 
   // ----- Ánh xạ lỗi từ SQL Server Error Number -----
-  // Lỗi nghiệp vụ từ SP: THROW 50001
-  if (err.number === 50001 || (err.originalError && err.originalError.number === 50001)) {
+  const sqlErrorNumber = err.number ?? err.originalError?.number;
+
+  // Lỗi nghiệp vụ từ SP: THROW 50000..50999 (bao gồm 50001..50099 của cả 3 thành viên)
+  if (typeof sqlErrorNumber === 'number' && sqlErrorNumber >= 50000 && sqlErrorNumber <= 50999) {
     statusCode = 400; // Vi phạm Business Rule
     errorCode = 'BUSINESS_RULE_VIOLATION';
     message = err.message || 'Vi phạm quy tắc nghiệp vụ.';
   }
   // Trùng khóa chính / khóa duy nhất
-  else if (err.number === 2627 || err.number === 2601) {
+  else if (sqlErrorNumber === 2627 || sqlErrorNumber === 2601) {
     statusCode = 409;
     errorCode = 'DUPLICATE_KEY';
     message = 'Dữ liệu đã tồn tại trong hệ thống.';
   }
   // Vi phạm khóa ngoại hoặc ràng buộc CHECK
-  else if (err.number === 547) {
+  else if (sqlErrorNumber === 547) {
     statusCode = 400;
     errorCode = 'CONSTRAINT_VIOLATION';
     message = 'Vi phạm ràng buộc dữ liệu hoặc liên kết bảng.';
   }
   // SQL Server Login failed (Error 18456)
-  else if (err.number === 18456) {
+  else if (sqlErrorNumber === 18456) {
     statusCode = 401;
     errorCode = 'UNAUTHORIZED';
     message = 'Sai tên đăng nhập hoặc mật khẩu.';

@@ -100,35 +100,46 @@ async function runTests() {
   // TEST SUITE 2: KIỂM THỬ KẾT NỐI DATABASE VÀ STORED PROCEDURES
   // -------------------------------------------------------------
   console.log('\n[2/3] Kiểm thử Database Stored Procedures & Nghiệp vụ...');
+  let pool = null;
   try {
     const { getPool } = require('../config/database');
     const receiptService = require('../services/receiptService');
     const reportService = require('../services/reportService');
 
-    const pool = await getPool();
+    pool = await getPool();
     console.log('  -> Kết nối CSDL thành công!');
+
+    await pool.request().query(`
+      DELETE FROM dbo.CTDDH WHERE MasoDDH = 'TR_DD01';
+      DELETE FROM dbo.DatHang WHERE MasoDDH = 'TR_DD01';
+      DELETE FROM dbo.Vattu WHERE MAVT = 'TR01';
+      DELETE FROM dbo.Nhanvien WHERE MANV = 9931;
+      INSERT INTO dbo.Nhanvien (MANV, HO, TEN, LUONG) VALUES (9931, N'Test', N'PhieuNhap', 7000000);
+      INSERT INTO dbo.Vattu (MAVT, TENVT, DVT, Soluongton) VALUES ('TR01', N'Vật tư test PN TR01', N'Cái', 50);
+      INSERT INTO dbo.DatHang (MasoDDH, NGAY, NhaCC, MANV) VALUES ('TR_DD01', '2026-11-01', N'NCC Test PN', 9931);
+      INSERT INTO dbo.CTDDH (MasoDDH, MAVT, SOLUONG, DONGIA) VALUES ('TR_DD01', 'TR01', 15, 20000);
+    `);
 
     // Test 2.1: Lấy danh sách phiếu nhập
     const receipts = await receiptService.getAllReceipts();
     assert(Array.isArray(receipts), `Lấy danh sách phiếu nhập thành công (Số lượng: ${receipts.length})`);
 
-    // Test 2.2: Lấy chi tiết vật tư theo đơn hàng DDH00002
+    // Test 2.2: Lấy chi tiết vật tư theo đơn hàng cô lập TR_DD01
     try {
-      const items = await receiptService.getOrderItems('DDH00002');
-      assert(Array.isArray(items) && items.length > 0, `sp_PhieuNhap_GetOrderItems: Lấy vật tư DDH00002 thành công (${items.length} mặt hàng)`);
-      if (items.length > 0) {
-        assert(items[0].ConLai !== undefined, 'Tính toán chính xác trường ConLai của vật tư trong đơn');
-      }
+      const items = await receiptService.getOrderItems('TR_DD01');
+      assert(Array.isArray(items) && items.length === 1 && Number(items[0].ConLai) === 15,
+        `sp_PhieuNhap_GetOrderItems: Lấy vật tư TR_DD01 thành công (ConLai = ${items[0]?.ConLai})`);
     } catch (e) {
-      console.log('  [INFO] sp_PhieuNhap_GetOrderItems chưa nạp vào DB (hãy chạy npm run db:update):', e.message);
+      console.log('  [INFO] sp_PhieuNhap_GetOrderItems lỗi:', e.message);
     }
 
     // Test 2.3: Báo cáo 2.3 - Đơn đặt hàng chưa hoàn tất
     try {
       const pendingOrders = await reportService.getPendingOrdersReport();
-      assert(Array.isArray(pendingOrders), `sp_Report_DDHChuaHoanTat: Báo cáo 2.3 trả về ${pendingOrders.length} dòng vật tư chưa hoàn tất`);
+      assert(Array.isArray(pendingOrders) && pendingOrders.some(r => (r.MasoDDH || '').trim() === 'TR_DD01'),
+        `sp_Report_DDHChuaHoanTat: Báo cáo 2.3 trả về ${pendingOrders.length} dòng vật tư chưa hoàn tất (gồm TR_DD01)`);
     } catch (e) {
-      console.log('  [INFO] sp_Report_DDHChuaHoanTat chưa nạp vào DB (hãy chạy npm run db:update):', e.message);
+      console.log('  [INFO] sp_Report_DDHChuaHoanTat lỗi:', e.message);
     }
 
     // Test 2.4: Báo cáo 2.5 - Thống kê phiếu nhập theo năm
@@ -136,11 +147,22 @@ async function runTests() {
       const stats = await reportService.getReceiptStatsByYearReport(2024);
       assert(Array.isArray(stats) && stats.length === 12, `sp_Report_ThongKePhieuNhap: Báo cáo 2.5 trả về đúng 12 tháng (Số dòng: ${stats.length})`);
     } catch (e) {
-      console.log('  [INFO] sp_Report_ThongKePhieuNhap chưa nạp vào DB (hãy chạy npm run db:update):', e.message);
+      console.log('  [INFO] sp_Report_ThongKePhieuNhap lỗi:', e.message);
     }
 
   } catch (dbErr) {
     console.log('  [SKIP DB TESTS] Chưa kết nối được SQL Server:', dbErr.message);
+  } finally {
+    if (pool) {
+      try {
+        await pool.request().query(`
+          DELETE FROM dbo.CTDDH WHERE MasoDDH = 'TR_DD01';
+          DELETE FROM dbo.DatHang WHERE MasoDDH = 'TR_DD01';
+          DELETE FROM dbo.Vattu WHERE MAVT = 'TR01';
+          DELETE FROM dbo.Nhanvien WHERE MANV = 9931;
+        `);
+      } catch (_) {}
+    }
   }
 
   // -------------------------------------------------------------
@@ -149,6 +171,7 @@ async function runTests() {
   console.log('\n===============================================================');
   console.log(`KẾT QUẢ KIỂM THỬ: ${passedTests}/${totalTests} TESTS PASSED`);
   console.log('===============================================================');
+  process.exit(passedTests === totalTests ? 0 : 1);
 }
 
 runTests().catch(err => console.error('Lỗi thực thi test:', err));
