@@ -207,6 +207,74 @@ const REPORT_EXCEL_CONFIGS = {
       DVT: '',
       Soluongton: rows.reduce((s, r) => s + (Number(r.Soluongton) || 0), 0)
     })
+  },
+  'detail-in-out': {
+    sheetName: 'Chi Tiet Nhap Xuat',
+    filePrefix: 'BaoCao_2_4_ChiTietNhapXuat',
+    title: 'BÁO CÁO 2.4: BẢNG KÊ CHI TIẾT NHẬP / XUẤT',
+    fetch: ({ fromDate, toDate }) => reportRepository.getDetailInOutReport(fromDate, toDate),
+    columns: [
+      { header: 'STT', key: 'stt', width: 7, align: 'center' },
+      { header: 'Tháng/Năm', key: 'ThangNam', width: 12, align: 'center' },
+      { header: 'Ngày', key: 'Ngay', width: 13, align: 'center' },
+      { header: 'Loại', key: 'LoaiGiaoDich', width: 10, align: 'center' },
+      { header: 'Mã Phiếu', key: 'MaPhieu', width: 13, align: 'left', bold: true },
+      { header: 'Mã VT', key: 'MaVatTu', width: 10, align: 'center' },
+      { header: 'Tên Vật Tư', key: 'TenVatTu', width: 28, align: 'left' },
+      { header: 'ĐVT', key: 'DVT', width: 10, align: 'center' },
+      { header: 'Số Lượng', key: 'SoLuong', width: 12, align: 'right', numFmt: '#,##0' },
+      { header: 'Đơn Giá (VNĐ)', key: 'DonGia', width: 16, align: 'right', numFmt: '#,##0' },
+      { header: 'Trị Giá (VNĐ)', key: 'TriGia', width: 18, align: 'right', numFmt: '#,##0', bold: true }
+    ],
+    mapRow: (r, idx) => ({
+      stt: idx + 1,
+      ThangNam: `${String(r.Thang).padStart(2, '0')}/${r.Nam}`,
+      Ngay: formatDateVi(r.Ngay),
+      LoaiGiaoDich: r.LoaiGiaoDich || '-',
+      MaPhieu: (r.MaPhieu || '').trim(),
+      MaVatTu: (r.MaVatTu || '').trim(),
+      TenVatTu: r.TenVatTu || '-',
+      DVT: r.DVT || '-',
+      SoLuong: Number(r.SoLuong) || 0,
+      DonGia: Number(r.DonGia) || 0,
+      TriGia: Number(r.TriGia) || 0
+    }),
+    summaryMerges: [['A', 'J', 'center']],
+    buildSummaryRow: (rows) => ({
+      stt: 'TỔNG TRỊ GIÁ GIAO DỊCH',
+      TriGia: rows.reduce((s, r) => s + (Number(r.TriGia) || 0), 0)
+    })
+  },
+  'summary-in-out': {
+    sheetName: 'Tong Hop Nhap Xuat',
+    filePrefix: 'BaoCao_2_7_TongHopNhapXuat',
+    title: 'BÁO CÁO 2.7: BẢNG TỔNG HỢP NHẬP XUẤT',
+    fetch: ({ fromDate, toDate }) => reportRepository.getSummaryInOutReport(fromDate, toDate),
+    columns: [
+      { header: 'Ngày', key: 'Ngay', width: 15, align: 'center', bold: true },
+      { header: 'Nhập (VNĐ)', key: 'TongNhap', width: 22, align: 'right', numFmt: '#,##0' },
+      { header: 'Tỷ Lệ Nhập (%)', key: 'TyLeNhap', width: 16, align: 'right', numFmt: '0.00' },
+      { header: 'Xuất (VNĐ)', key: 'TongXuat', width: 22, align: 'right', numFmt: '#,##0' },
+      { header: 'Tỷ Lệ Xuất (%)', key: 'TyLeXuat', width: 16, align: 'right', numFmt: '0.00' }
+    ],
+    mapRow: (r) => ({
+      Ngay: formatDateVi(r.Ngay),
+      TongNhap: Number(r.TongNhap) || 0,
+      TyLeNhap: Number(r.TyLeNhap) || 0,
+      TongXuat: Number(r.TongXuat) || 0,
+      TyLeXuat: Number(r.TyLeXuat) || 0
+    }),
+    buildSummaryRow: (rows) => {
+      const totalIn = rows.reduce((s, r) => s + (Number(r.TongNhap) || 0), 0);
+      const totalOut = rows.reduce((s, r) => s + (Number(r.TongXuat) || 0), 0);
+      return {
+        Ngay: 'TỔNG CỘNG',
+        TongNhap: totalIn,
+        TyLeNhap: totalIn > 0 ? 100 : 0,
+        TongXuat: totalOut,
+        TyLeXuat: totalOut > 0 ? 100 : 0
+      };
+    }
   }
 };
 

@@ -116,7 +116,7 @@ exports.showBackupRestore = async (req, res, next) => {
     res.render('admin/backup', {
       title: 'Sao lưu & Phục hồi CSDL',
       backupHistory,
-      path: '/admin/backup'
+      path: '/admin/backup-restore'
     });
   } catch (err) {
     next(err);
@@ -129,11 +129,11 @@ exports.showBackupRestore = async (req, res, next) => {
  */
 exports.backupDatabase = async (req, res, next) => {
   try {
-    const { resetFile } = req.body;
-    await adminService.backupDatabase(resetFile);
+    const backup = await adminService.backupDatabase();
     res.json({
       success: true,
-      message: 'Sao lưu CSDL thành công.'
+      message: 'Sao lưu CSDL thành công.',
+      backup
     });
   } catch (err) {
     next(err);
@@ -146,8 +146,8 @@ exports.backupDatabase = async (req, res, next) => {
  */
 exports.restoreDatabase = async (req, res, next) => {
   try {
-    const { position } = req.body;
-    await adminService.restoreDatabase(position);
+    // Chỉ nhận tên file do server sinh ra; tuyệt đối không nhận đường dẫn từ trình duyệt.
+    await adminService.restoreDatabase(req.body.fileName);
     res.json({
       success: true,
       message: 'Phục hồi CSDL thành công.'

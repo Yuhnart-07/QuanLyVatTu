@@ -1,50 +1,168 @@
-<!-- View 1.5: Phiếu Xuất Hàng (Master-Detail) -->
-<!-- Tham chiếu: De.md Mục II.1.5 (Ràng buộc: SL xuất <= SL tồn kho) -->
+<!-- View: Phiếu Xuất Kho (Master-Detail) -->
+<%
+  const issueList = (typeof issues !== 'undefined' && issues) ? issues : [];
+  const totalIssues = issueList.length;
+  let totalIssueValue = 0;
+  const uniqueCustomers = new Set();
 
-<div class="space-y-6">
-  <div class="flex justify-between items-center bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+  issueList.forEach(px => {
+    totalIssueValue += Number(px.TongTien) || 0;
+    if (px.HOTENKH && String(px.HOTENKH).trim()) {
+      uniqueCustomers.add(String(px.HOTENKH).trim().toLowerCase());
+    }
+  });
+%>
+
+<div class="space-y-5">
+  <!-- 1. HEADER TRANG -->
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
     <div>
-      <h2 class="font-bold text-gray-800 text-lg">1.5 Phiếu Xuất Kho (PhieuXuat & CTPX)</h2>
-      <p class="text-xs text-gray-500">Quản lý phiếu xuất bán | Kiểm tra tồn kho trước khi xuất</p>
+      <h1 class="text-2xl font-bold text-slate-900 tracking-tight flex items-center space-x-2">
+        <i class="fa-solid fa-dolly text-amber-600"></i>
+        <span>Quản Lý Phiếu Xuất Kho</span>
+      </h1>
+      <p class="text-xs text-slate-500 mt-1">
+        Theo dõi chứng từ xuất kho, thông tin khách hàng và giá trị vật tư xuất
+      </p>
     </div>
-    <button onclick="openCreateIssueModal()" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center space-x-2">
-      <i class="fa-solid fa-plus"></i>
-      <span>Lập Phiếu Xuất Mới</span>
-    </button>
+
+    <div class="flex items-center space-x-2.5">
+      <button type="button" id="btnUndoIssue" onclick="undoIssueAction()" class="sapo-btn btn-sapo-undo" disabled title="Chưa có thao tác để hoàn tác">
+        <i class="fa-solid fa-rotate-left"></i><span>Hoàn tác</span>
+      </button>
+      <button
+        type="button"
+        onclick="openCreateIssueModal()"
+        class="sapo-btn btn-sapo-save"
+        title="Lập phiếu xuất kho mới"
+      >
+        <i class="fa-solid fa-plus"></i>
+        <span>Lập Phiếu Xuất Mới</span>
+      </button>
+    </div>
   </div>
 
-  <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-    <div class="overflow-x-auto">
-      <table class="w-full text-left border-collapse text-sm">
-        <thead class="bg-gray-50 text-gray-600 uppercase text-xs">
+  <!-- 2. THẺ THỐNG KÊ TỔNG QUAN -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+      <div>
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tổng Phiếu Xuất</div>
+        <div class="text-2xl font-bold font-mono text-slate-900 mt-1" id="statTotalIssues">
+          <%= totalIssues %>
+        </div>
+      </div>
+      <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
+        <i class="fa-solid fa-receipt"></i>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+      <div>
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tổng Giá Trị Xuất Kho</div>
+        <div class="text-2xl font-bold font-mono text-amber-700 mt-1">
+          <%= Number(totalIssueValue).toLocaleString('vi-VN') %> đ
+        </div>
+      </div>
+      <div class="w-11 h-11 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center text-xl">
+        <i class="fa-solid fa-money-bill-wave"></i>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+      <div>
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Khách Hàng Đã Giao Dịch</div>
+        <div class="text-2xl font-bold font-mono text-indigo-600 mt-1">
+          <%= uniqueCustomers.size %>
+        </div>
+      </div>
+      <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl">
+        <i class="fa-solid fa-users"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. CARD CHỨA BẢNG DỮ LIỆU -->
+  <div class="sapo-card overflow-hidden">
+    <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/40">
+      <div class="relative w-full sm:w-80">
+        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+        <input
+          type="text"
+          id="issueSearchInput"
+          placeholder="Tìm theo mã PX, khách hàng, nhân viên..."
+          class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0088ff] focus:ring-1 focus:ring-[#0088ff]"
+        >
+      </div>
+
+      <div class="flex items-center space-x-2 text-xs text-slate-500">
+        <span>Click vào dòng để xem chi tiết phiếu xuất</span>
+      </div>
+    </div>
+
+    <div class="sapo-table-container">
+      <table class="sapo-table">
+        <thead>
           <tr>
-            <th class="px-4 py-3 border-b">Mã PX</th>
-            <th class="px-4 py-3 border-b">Ngày xuất</th>
-            <th class="px-4 py-3 border-b">Họ tên khách hàng</th>
-            <th class="px-4 py-3 border-b">Nhân viên xuất</th>
-            <th class="px-4 py-3 border-b text-center">Thao tác</th>
+            <th class="w-12 text-center">#</th>
+            <th class="w-28">Mã PX</th>
+            <th class="w-32">Ngày Xuất</th>
+            <th>Họ Tên Khách Hàng</th>
+            <th>Nhân Viên Xuất</th>
+            <th class="text-right w-36">Tổng Trị Giá</th>
+            <th class="text-center w-28">Thao Tác</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-gray-100">
-          <% if (typeof issues !== 'undefined' && issues && issues.length > 0) { %>
-            <% issues.forEach(px => { %>
-              <tr class="hover:bg-gray-50 transition cursor-pointer" onclick="viewIssueDetails('<%= px.MAPX %>')">
-                <td class="px-4 py-3 font-semibold font-mono text-amber-600"><%= px.MAPX %></td>
-                <td class="px-4 py-3"><%= px.NGAY ? new Date(px.NGAY).toLocaleDateString('vi-VN') : '-' %></td>
-                <td class="px-4 py-3 font-medium text-gray-800"><%= px.HOTENKH %></td>
-                <td class="px-4 py-3 text-gray-600"><%= px.HoTenNV || ('Mã NV: ' + px.MANV) %></td>
-                <td class="px-4 py-3 text-center space-x-2">
-                  <button onclick="event.stopPropagation(); viewIssueDetails('<%= px.MAPX %>')" class="text-blue-600 hover:text-blue-800 text-xs font-semibold">
-                    <i class="fa-solid fa-eye"></i> Xem chi tiết
+        <tbody id="issuesTableBody">
+          <% if (issueList.length > 0) { %>
+            <% issueList.forEach((px, index) => { %>
+              <tr
+                class="hover:bg-slate-50/80 transition cursor-pointer"
+                onclick="viewIssueDetails('<%= px.MAPX %>')"
+              >
+                <td class="text-center text-slate-400 text-xs font-mono"><%= index + 1 %></td>
+                <td class="sapo-cell-code text-amber-600 font-bold font-mono"><%= px.MAPX %></td>
+                <td class="text-xs text-slate-600"><%= px.NGAY ? new Date(px.NGAY).toLocaleDateString('vi-VN') : '-' %></td>
+                <td class="text-xs text-slate-800 font-medium"><%= px.HOTENKH || '-' %></td>
+                <td class="text-xs text-slate-600"><%= px.HoTenNV || ('Mã NV: ' + px.MANV) %></td>
+                <td class="sapo-cell-amount text-right font-mono font-semibold text-amber-700">
+                  <%= (Number(px.TongTien) || 0).toLocaleString('vi-VN') %> VNĐ
+                </td>
+                <td class="text-center space-x-1" onclick="event.stopPropagation()">
+                  <button
+                    type="button"
+                    onclick="viewIssueDetails('<%= px.MAPX %>')"
+                    class="sapo-btn-icon"
+                    title="Xem chi tiết phiếu xuất"
+                  >
+                    <i class="fa-solid fa-eye text-blue-600"></i>
+                  </button>
+                  <button type="button" onclick="event.stopPropagation(); editIssue('<%= px.MAPX %>')" class="sapo-btn-icon" title="Chỉnh sửa phiếu xuất"><i class="fa-solid fa-pen-to-square text-amber-600"></i></button>
+                  <button
+                    type="button"
+                    onclick="handleDeleteIssue('<%= px.MAPX %>')"
+                    class="sapo-btn-icon delete"
+                    title="Xóa phiếu xuất và hoàn trả tồn kho"
+                  >
+                    <i class="fa-solid fa-trash-can text-rose-500"></i>
                   </button>
                 </td>
               </tr>
             <% }) %>
           <% } else { %>
-            <tr><td colspan="5" class="px-4 py-8 text-center text-gray-400">Chưa có phiếu xuất kho nào.</td></tr>
+            <tr>
+              <td colspan="7" class="px-4 py-12 text-center text-slate-400">
+                <div class="flex flex-col items-center justify-center">
+                  <i class="fa-solid fa-box-open text-4xl mb-3 text-slate-300"></i>
+                  <span class="text-sm font-medium">Chưa có phiếu xuất kho nào trong hệ thống.</span>
+                </div>
+              </td>
+            </tr>
           <% } %>
         </tbody>
       </table>
     </div>
   </div>
 </div>
+
+<!-- Giữ nguyên JavaScript xử lý nghiệp vụ Phiếu Xuất Kho -->
+<script src="/js/issues.js"></script>

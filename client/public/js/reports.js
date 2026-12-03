@@ -536,3 +536,212 @@ async function exportCurrentReportExcel() {
     }
   }
 }
+
+// ====================================================================================
+// BÁO CÁO 2.4 VÀ 2.7 — CHỌN KHOẢNG NGÀY, HIỂN THỊ CHI TIẾT VÀ TỔNG HỢP
+// ====================================================================================
+
+function reportEscapeHtml(value) {
+  return String(value === null || value === undefined ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function reportFormatDate(value) {
+  if (!value) return '-';
+  const text = String(value).slice(0, 10);
+  const parts = text.split('-');
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : text;
+}
+
+function reportMoney(value) {
+  return (Number(value) || 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+}
+
+function openDateRangeReportModal(reportType) {
+  if (!['detail-in-out', 'summary-in-out'].includes(reportType)) return;
+
+  const today = new Date();
+  const todayText = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const firstDay = `${today.getFullYear()}-01-01`;
+  const reportName = reportType === 'detail-in-out'
+    ? 'Báo cáo 2.4 — Chi tiết nhập / xuất'
+    : 'Báo cáo 2.7 — Tổng hợp nhập / xuất';
+
+  const formHtml = `
+    <form id="dateRangeReportForm" onsubmit="handleDateRangeReportSubmit(event)" class="space-y-4">
+      <input type="hidden" id="dateRangeReportType" value="${reportType}">
+      <p class="text-xs text-slate-500">${reportName}. Chọn ngày bắt đầu và ngày kết thúc để truy vấn dữ liệu.</p>
+      <div>
+        <label for="reportFromDate" class="block text-xs font-semibold text-slate-700 mb-1">Từ ngày</label>
+        <input type="date" id="reportFromDate" value="${firstDay}" max="${todayText}" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:border-indigo-500 focus:outline-none">
+      </div>
+      <div>
+        <label for="reportToDate" class="block text-xs font-semibold text-slate-700 mb-1">Đến ngày</label>
+        <input type="date" id="reportToDate" value="${todayText}" max="${todayText}" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:border-indigo-500 focus:outline-none">
+      </div>
+      <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <button type="button" onclick="closeModal()" class="sapo-btn btn-sapo-cancel">Hủy</button>
+        <button type="submit" class="sapo-btn btn-sapo-save"><i class="fa-solid fa-magnifying-glass mr-1"></i> Lập báo cáo</button>
+      </div>
+    </form>`;
+
+  openModal(reportName, formHtml, 'max-w-lg');
+}
+
+async function handleDateRangeReportSubmit(event) {
+  event.preventDefault();
+  const type = document.getElementById('dateRangeReportType').value;
+  const fromDate = document.getElementById('reportFromDate').value;
+  const toDate = document.getElementById('reportToDate').value;
+
+  if (!fromDate || !toDate) {
+    showToast('error', 'Vui lòng chọn đầy đủ khoảng thời gian.');
+    return;
+  }
+  if (fromDate > toDate) {
+    showToast('error', 'Ngày bắt đầu không được lớn hơn ngày kết thúc.');
+    return;
+  }
+
+  closeModal();
+  const container = document.getElementById('reportResultContainer');
+  const titleEl = document.getElementById('reportTitle');
+  const contentEl = document.getElementById('reportContent');
+  container.classList.remove('hidden');
+  container.scrollIntoView({ behavior: 'smooth' });
+  contentEl.innerHTML = '<div class="p-8 text-center text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-2"></i> Đang tổng hợp dữ liệu...</div>';
+
+  const plainTitle = type === 'detail-in-out'
+    ? 'BÁO CÁO 2.4: BẢNG KÊ CHI TIẾT NHẬP / XUẤT'
+    : 'BÁO CÁO 2.7: BẢNG TỔNG HỢP NHẬP XUẤT';
+
+  currentReportState = {
+    type,
+    title: plainTitle,
+    year: null,
+    fromDate,
+    toDate
+  };
+
+  try {
+    const query = `fromDate=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(toDate)}`;
+    if (type === 'detail-in-out') {
+      titleEl.innerHTML = `<i class="fa-solid fa-table-list text-indigo-600 mr-2"></i> ${plainTitle}`;
+      const response = await apiRequest(`/reports/detail-in-out?${query}`);
+      renderDetailInOutReport(response.data || [], fromDate, toDate);
+    } else if (type === 'summary-in-out') {
+      titleEl.innerHTML = `<i class="fa-solid fa-file-invoice text-indigo-600 mr-2"></i> ${plainTitle}`;
+      const response = await apiRequest(`/reports/summary-in-out?${query}`);
+      renderSummaryInOutReport(response.data || [], fromDate, toDate);
+    }
+  } catch (error) {
+    contentEl.innerHTML = `<div class="p-6 text-center text-rose-600">Không thể lập báo cáo: ${reportEscapeHtml(error.message)}</div>`;
+  }
+}
+
+function renderDetailInOutReport(data, fromDate, toDate) {
+  const contentEl = document.getElementById('reportContent');
+  const fromLabel = reportFormatDate(fromDate);
+  const toLabel = reportFormatDate(toDate);
+
+  if (!data.length) {
+    contentEl.innerHTML = `<div class="p-8 text-center text-slate-500 border rounded-lg">Không có giao dịch nhập hoặc xuất từ ${fromLabel} đến ${toLabel}.</div>`;
+    return;
+  }
+
+  const groups = new Map();
+  data.forEach(row => {
+    const key = `${row.Nam}-${String(row.Thang).padStart(2, '0')}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  });
+
+  let grandImport = 0;
+  let grandExport = 0;
+  let sectionHtml = '';
+
+  for (const [monthKey, rows] of groups.entries()) {
+    let monthImport = 0;
+    let monthExport = 0;
+    const detailRows = rows.map((r, index) => {
+      const amount = Number(r.TriGia) || 0;
+      const isImport = String(r.LoaiGiaoDich || '').toUpperCase().includes('NHẬP');
+      if (isImport) monthImport += amount; else monthExport += amount;
+
+      return `<tr class="border-b border-slate-100 hover:bg-slate-50 text-xs">
+        <td class="p-2 text-center text-slate-400">${index + 1}</td>
+        <td class="p-2 text-center">${reportEscapeHtml(reportFormatDate(r.Ngay))}</td>
+        <td class="p-2 font-semibold ${isImport ? 'text-emerald-700' : 'text-amber-700'}">${reportEscapeHtml(r.LoaiGiaoDich)}</td>
+        <td class="p-2 font-mono">${reportEscapeHtml(r.MaPhieu)}</td>
+        <td class="p-2 font-mono">${reportEscapeHtml(r.MaVatTu)}</td>
+        <td class="p-2">${reportEscapeHtml(r.TenVatTu)}</td>
+        <td class="p-2 text-center">${reportEscapeHtml(r.DVT || '-')}</td>
+        <td class="p-2 text-right font-mono">${(Number(r.SoLuong) || 0).toLocaleString('vi-VN')}</td>
+        <td class="p-2 text-right font-mono">${reportMoney(r.DonGia)}</td>
+        <td class="p-2 text-right font-mono font-semibold">${reportMoney(amount)}</td>
+      </tr>`;
+    }).join('');
+
+    grandImport += monthImport;
+    grandExport += monthExport;
+    const [year, month] = monthKey.split('-');
+    sectionHtml += `<section class="mb-6">
+      <div class="flex flex-wrap justify-between gap-2 mb-2">
+        <h4 class="font-bold text-sm text-slate-800">THÁNG ${Number(month)}/${year}</h4>
+        <div class="text-xs flex gap-4"><span class="text-emerald-700">Nhập: <b>${reportMoney(monthImport)} VNĐ</b></span><span class="text-amber-700">Xuất: <b>${reportMoney(monthExport)} VNĐ</b></span></div>
+      </div>
+      <table class="w-full min-w-[900px] text-left border-collapse border border-slate-200">
+        <thead class="bg-slate-100 text-slate-700 uppercase text-[10px]"><tr>
+          <th class="p-2 text-center">#</th><th class="p-2 text-center">Ngày</th><th class="p-2">Loại</th><th class="p-2">Mã phiếu</th><th class="p-2">Mã VT</th><th class="p-2">Tên vật tư</th><th class="p-2 text-center">ĐVT</th><th class="p-2 text-right">Số lượng</th><th class="p-2 text-right">Đơn giá</th><th class="p-2 text-right">Trị giá</th>
+        </tr></thead><tbody>${detailRows}</tbody>
+      </table>
+    </section>`;
+  }
+
+  contentEl.innerHTML = `<div class="space-y-4">
+    <div class="text-xs text-slate-500">Khoảng thời gian: <b>${fromLabel}</b> đến <b>${toLabel}</b> · ${data.length.toLocaleString('vi-VN')} dòng chi tiết</div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-100"><div class="text-xs text-emerald-700">Tổng trị giá nhập</div><div class="font-bold text-lg text-emerald-800">${reportMoney(grandImport)} VNĐ</div></div>
+      <div class="p-3 rounded-lg bg-amber-50 border border-amber-100"><div class="text-xs text-amber-700">Tổng trị giá xuất</div><div class="font-bold text-lg text-amber-800">${reportMoney(grandExport)} VNĐ</div></div>
+    </div>
+    ${sectionHtml}
+  </div>`;
+}
+
+function renderSummaryInOutReport(data, fromDate, toDate) {
+  const contentEl = document.getElementById('reportContent');
+  const totalImport = data.reduce((sum, row) => sum + (Number(row.TongNhap) || 0), 0);
+  const totalExport = data.reduce((sum, row) => sum + (Number(row.TongXuat) || 0), 0);
+
+  if (!data.length) {
+    contentEl.innerHTML = '<div class="p-8 text-center text-slate-500 border rounded-lg">Không có ngày nào trong khoảng thời gian được chọn.</div>';
+    return;
+  }
+
+  const rows = data.map(r => `<tr class="border-b border-slate-100 hover:bg-slate-50 text-xs">
+    <td class="p-2.5 text-center font-medium">${reportEscapeHtml(reportFormatDate(r.Ngay))}</td>
+    <td class="p-2.5 text-right font-mono text-emerald-700">${reportMoney(r.TongNhap)}</td>
+    <td class="p-2.5 text-right font-mono">${(Number(r.TyLeNhap) || 0).toFixed(2)}%</td>
+    <td class="p-2.5 text-right font-mono text-amber-700">${reportMoney(r.TongXuat)}</td>
+    <td class="p-2.5 text-right font-mono">${(Number(r.TyLeXuat) || 0).toFixed(2)}%</td>
+  </tr>`).join('');
+
+  contentEl.innerHTML = `<div class="space-y-4">
+    <div class="text-xs text-slate-500">TỔNG HỢP NHẬP XUẤT từ ngày <b>${reportFormatDate(fromDate)}</b> đến ngày <b>${reportFormatDate(toDate)}</b></div>
+    <div class="overflow-x-auto"><table class="w-full min-w-[700px] text-left border-collapse border border-slate-200">
+      <thead class="bg-slate-100 text-slate-700 uppercase text-[11px]"><tr>
+        <th class="p-2.5 text-center">Ngày</th><th class="p-2.5 text-right">Nhập (VNĐ)</th><th class="p-2.5 text-right">Tỷ lệ</th><th class="p-2.5 text-right">Xuất (VNĐ)</th><th class="p-2.5 text-right">Tỷ lệ</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot class="bg-slate-100 font-bold border-t-2 border-slate-300"><tr>
+        <td class="p-2.5 text-center">TỔNG CỘNG</td>
+        <td class="p-2.5 text-right font-mono text-emerald-700">${reportMoney(totalImport)}</td>
+        <td class="p-2.5 text-right">${totalImport > 0 ? '100.00%' : '0.00%'}</td>
+        <td class="p-2.5 text-right font-mono text-amber-700">${reportMoney(totalExport)}</td>
+        <td class="p-2.5 text-right">${totalExport > 0 ? '100.00%' : '0.00%'}</td>
+      </tr></tfoot>
+    </table></div>
+    <p class="text-[11px] text-slate-500">Tỷ lệ nhập = trị giá nhập trong ngày / tổng trị giá nhập toàn kỳ × 100%. Tỷ lệ xuất được tính tương tự.</p>
+  </div>`;
+}

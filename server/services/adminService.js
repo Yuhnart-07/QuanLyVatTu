@@ -65,18 +65,22 @@ exports.getBackupHistory = async () => {
 
 /**
  * Thực hiện sao lưu CSDL
- * @param {boolean} resetFile
- * @returns {Promise<boolean>}
+ * @returns {Promise<{ fileName: string, fullPath: string }>}
  */
-exports.backupDatabase = async (resetFile) => {
-  return await adminRepository.backupDatabase(resetFile);
+exports.backupDatabase = async () => {
+  return await adminRepository.backupDatabase();
 };
 
 /**
- * Thực hiện phục hồi CSDL
- * @param {number} position
+ * Thực hiện phục hồi CSDL từ tên file backup hợp lệ
+ * @param {string} fileName
  * @returns {Promise<boolean>}
  */
-exports.restoreDatabase = async (position) => {
-  return await adminRepository.restoreDatabase(position);
+exports.restoreDatabase = async (fileName) => {
+  if (!fileName) {
+    const error = new Error('Vui lòng chọn bản sao lưu cần phục hồi.');
+    error.status = 400;
+    throw error;
+  }
+  return await adminRepository.restoreDatabase(fileName);
 };
