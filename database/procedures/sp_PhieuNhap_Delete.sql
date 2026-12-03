@@ -22,7 +22,27 @@ BEGIN
         THROW 50001, N'Phiếu nhập không tồn tại trong hệ thống.', 1;
     END;
 
-    -- 2. Mở Transaction nguyên tử ngắn nhất cho các lệnh ghi
+    -- 2. Kiểm tra an toàn tồn kho trước khi hoàn tác trừ tồn
+    -- Quy tắc 1: Chọn & chiếu CTPN theo @MAPN, chiếu Vattu (qua PK_Vattu) trước khi kết
+    -- Nếu Soluongton hiện tại < SOLUONG đã nhập -> Hàng đã xuất đi, không được phép xóa!
+    IF EXISTS (
+        SELECT 1
+        FROM (
+            SELECT MAVT, SOLUONG
+            FROM dbo.CTPN
+            WHERE MAPN = @MAPN
+        ) ct
+        INNER JOIN (
+            SELECT MAVT, Soluongton
+            FROM dbo.Vattu WITH (INDEX = PK_Vattu)
+        ) vt ON ct.MAVT = vt.MAVT
+        WHERE vt.Soluongton < ct.SOLUONG
+    )
+    BEGIN
+        THROW 50001, N'Không thể xóa phiếu nhập vì hàng đã được xuất kho (tồn kho hiện tại không đủ để hoàn tác).', 1;
+    END;
+
+    -- 3. Mở Transaction nguyên tử ngắn nhất cho các lệnh ghi
     BEGIN TRY
         BEGIN TRANSACTION;
 
