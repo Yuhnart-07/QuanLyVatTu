@@ -32,23 +32,19 @@ BEGIN
         THROW 50001, N'Không thể xác định mã nhân viên từ định danh bảo mật.', 1;
 
     -- 4. Khử phép kết: Kiểm tra tồn tại và lấy luôn Họ tên nhân viên trong 1 lần đọc theo PK_Nhanvien
-    DECLARE @FoundNV BIT = 0;
-    DECLARE @HoTen NVARCHAR(60) = NULL;
+    DECLARE @HoTen NVARCHAR(60);
 
-    SELECT
-        @FoundNV = 1,
-        @HoTen = RTRIM(HO) + N' ' + RTRIM(TEN)
+    SELECT @HoTen = RTRIM(HO) + N' ' + RTRIM(TEN)
     FROM dbo.Nhanvien WITH (INDEX = PK_Nhanvien)
     WHERE MANV = @MANV;
 
-    IF @FoundNV = 0
+    IF @@ROWCOUNT = 0
         THROW 50001, N'Không tìm thấy nhân viên tương ứng với tài khoản này.', 1;
 
     -- 5. Xác định Role trực tiếp qua IS_ROLEMEMBER (bỏ subquery lồng 3 cấp, ưu tiên Admin > Nhanvien)
     DECLARE @Role NVARCHAR(20) = CASE
         WHEN IS_ROLEMEMBER(N'Admin', @DbUserName) = 1 THEN N'Admin'
         WHEN IS_ROLEMEMBER(N'Nhanvien', @DbUserName) = 1 THEN N'Nhanvien'
-        ELSE NULL
     END;
 
     IF @Role IS NULL
@@ -59,15 +55,11 @@ BEGIN
 
     IF OBJECT_ID('dbo.NhatKyMatKhau', 'U') IS NOT NULL
     BEGIN
-        DECLARE @LatestAction NVARCHAR(50) = NULL;
-
-        SELECT TOP 1 @LatestAction = LoaiThaoTac
+        SELECT TOP (1) @MustChangePassword =
+            CASE WHEN LoaiThaoTac = N'ADMIN_RESET' THEN 1 ELSE 0 END
         FROM dbo.NhatKyMatKhau WITH (INDEX = IX_NhatKyMatKhau_Username_ID)
         WHERE Username = @Username
         ORDER BY ID DESC;
-
-        IF @LatestAction = N'ADMIN_RESET'
-            SET @MustChangePassword = 1;
     END
 
     -- 7. Trả về trực tiếp từ các biến đã tổng hợp 
