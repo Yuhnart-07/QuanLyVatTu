@@ -601,7 +601,7 @@ function updateActiveCountBadge() {
   if (!badge) return;
 
   const activeCount = allLoginsData.filter(item => item.HasLogin === 1).length;
-  badge.textContent = `${activeCount} tài khoản hoạt động`;
+  badge.textContent = `${formatCurrency(activeCount)} tài khoản hoạt động`;
 }
 
 /**

@@ -20,7 +20,7 @@
     <span>Hiển thị</span>
     <span class="font-semibold text-slate-700" id="pageRangeText"><%= _totalInitialRecords > 0 ? `1 - ${Math.min(10, _totalInitialRecords)}` : '0 - 0' %></span>
     <span>trên tổng số</span>
-    <span class="font-semibold text-slate-700" id="totalRecordsText"><%= _totalInitialRecords %></span>
+    <span class="font-semibold text-slate-700" id="totalRecordsText"><%= typeof employees !== 'undefined' || typeof materials !== 'undefined' ? _totalInitialRecords.toLocaleString('vi-VN') : _totalInitialRecords %></span>
     <span>bản ghi</span>
   </div>
 

@@ -187,9 +187,38 @@ async function runTests() {
     assert(errNonExistVT && (errNonExistVT.number === 547 || errNonExistVT.number === 50001),
       'sp_DatHang_Create chặn tạo đơn (lỗi FK 547) khi vật tư không tồn tại trong danh mục (VTZZ)');
 
+    const rolledBack = await pool.request().query("SELECT 1 FROM dbo.DatHang WHERE MasoDDH = 'TEST9999'");
+    assert(rolledBack.recordset.length === 0, 'Lỗi vật tư không để lại đơn TEST9999');
+
+    const validItem = { mavt: 'TO01', soluong: 1, dongia: 0 };
+    const createDirect = items => pool.request()
+      .input('MasoDDH', sql.NChar(8), 'TESTDD01')
+      .input('NhaCC', sql.NVarChar(100), 'NCC Test')
+      .input('MANV', sql.Int, 9901)
+      .input('ChiTietJSON', sql.NVarChar(sql.MAX), JSON.stringify(items))
+      .execute('dbo.sp_DatHang_Create');
+
+    for (const [item, constraint] of [
+      [validItem, 'PK_CTDDH'],
+      [{ mavt: 'TO02', soluong: 0, dongia: 1 }, 'CK_CTDDH_SoLuong'],
+      [{ mavt: 'TO02', soluong: 1, dongia: -1 }, 'CK_CTDDH_DonGia']
+    ]) {
+      let error;
+      try { await createDirect([validItem, item]); } catch (e) { error = e; }
+      assert(error?.message.includes(constraint), `Bảng CTDDH chặn dữ liệu sai qua ${constraint}`);
+      const remaining = await pool.request().query("SELECT 1 FROM dbo.DatHang WHERE MasoDDH = 'TESTDD01'");
+      assert(remaining.recordset.length === 0, `Hoàn tác toàn bộ đơn khi vi phạm ${constraint}`);
+    }
+
+    const created = await createDirect([validItem]);
+    assert(created.recordsets.length === 0, 'SP tạo đơn không trả recordset');
+    const dated = await pool.request().query("SELECT 1 FROM dbo.DatHang WHERE MasoDDH = 'TESTDD01' AND NGAY = CAST(GETDATE() AS DATE)");
+    assert(dated.recordset.length === 1, 'Mặc định ngày lập theo SQL Server khi bỏ qua NGAY');
+    await orderRepository.delete('TESTDD01');
+
     let createSuccess = false;
     try {
-      await orderRepository.create({
+      const result = await orderRepository.create({
         masoDDH: 'TESTDD01',
         ngay: '2026-11-01',
         nhaCC: 'Công ty Xi Măng Sài Gòn',
@@ -199,6 +228,7 @@ async function runTests() {
           { mavt: 'TO02', soluong: 60, dongia: 16000 }
         ]
       });
+      assert(result === undefined, 'Repository tạo đơn không dựng dữ liệu trả về');
       createSuccess = true;
     } catch (e) {
       console.error('Lỗi tạo đơn test:', e.message);
@@ -215,32 +245,41 @@ async function runTests() {
     // -------------------------------------------------------------
     console.log('\n👉 [3/7] Kiểm thử Ràng buộc Khóa ngoại & Chặn xóa đơn hàng...');
 
-    let errDeleteFull = null;
-    try {
-      await orderRepository.delete('TESTORDF');
-    } catch (e) {
-      errDeleteFull = e;
-    }
-    assert(errDeleteFull && (errDeleteFull.number === 50001 || errDeleteFull.message.includes('phiếu nhập kho')),
-      'sp_DatHang_Delete chặn xóa TESTORDF vì đã phát sinh phiếu nhập kho (TESTPNF1)');
+    const deleteDirect = id => pool.request()
+      .input('MasoDDH', sql.NChar(8), id)
+      .execute('dbo.sp_DatHang_Delete');
 
-    let errDeletePartial = null;
-    try {
-      await orderRepository.delete('TESTORDP');
-    } catch (e) {
-      errDeletePartial = e;
-    }
-    assert(errDeletePartial && (errDeletePartial.number === 50001 || errDeletePartial.message.includes('phiếu nhập kho')),
-      'sp_DatHang_Delete chặn xóa TESTORDP vì đã phát sinh phiếu nhập kho (TESTPNP1)');
+    for (const id of ['TESTORDF', 'TESTORDP']) {
+      const before = await orderRepository.getById(id);
+      let fkError;
+      try { await deleteDirect(id); } catch (e) { fkError = e; }
+      assert(fkError?.number === 547 && fkError.message.includes('FK_PhieuNhap_DatHang'),
+        'Khóa ngoại chặn xóa ' + id);
+      const after = await orderRepository.getById(id);
+      assert(before.details.length > 0 && JSON.stringify(after) === JSON.stringify(before),
+        'Rollback giữ nguyên đơn và toàn bộ chi tiết ' + id);
 
-    let deleteTestSuccess = false;
-    try {
-      await orderRepository.delete('TESTDD01');
-      deleteTestSuccess = true;
-    } catch (e) {
-      console.error('Lỗi xóa đơn test:', e.message);
+      const action = { action: 'CREATE', data: { masoDDH: id } };
+      const session = { orderUndoAction: action };
+      for (const undo of [false, true]) {
+        let error;
+        try {
+          if (undo) await orderService.undoOrder(session);
+          else await orderService.deleteOrder(id, session);
+        } catch (e) { error = e; }
+        assert(error?.status === 400 && error.code === 'BUSINESS_RULE_VIOLATION' &&
+          error.message.includes('đã phát sinh phiếu nhập kho') && session.orderUndoAction === action,
+          (undo ? 'Undo CREATE' : 'DELETE') + ' bị chặn, giữ nguyên Undo và thông báo BR11 cho ' + id);
+      }
     }
-    assert(deleteTestSuccess === true, 'sp_DatHang_Delete cho phép xóa đơn hàng TESTDD01 chưa có phiếu nhập kho');
+
+    const deleted = await deleteDirect('TESTDD01');
+    assert(deleted.recordsets.length === 0, 'Xóa thành công không trả recordset');
+
+    let missingError;
+    try { await deleteDirect('TESTDD01'); } catch (e) { missingError = e; }
+    assert(missingError?.number === 50001 && missingError.message.includes('không tồn tại'),
+      'Xóa lần hai không được báo thành công khi không còn đơn');
 
     const checkAfterDeleteMaster = await pool.request().query("SELECT * FROM dbo.DatHang WHERE MasoDDH = 'TESTDD01'");
     const checkAfterDeleteDetails = await pool.request().query("SELECT * FROM dbo.CTDDH WHERE MasoDDH = 'TESTDD01'");
@@ -254,6 +293,13 @@ async function runTests() {
 
     const ordersList = await orderRepository.getAll();
     assert(Array.isArray(ordersList) && ordersList.length >= 3, `sp_DatHang_GetAll trả về ${ordersList.length} đơn đặt hàng`);
+    const listFields = ['MasoDDH', 'NGAY', 'NhaCC', 'MANV', 'HoTenNV', 'TongTien',
+      'SoMatHang', 'TongSoLuongDat', 'DA_CO_PHIEU_NHAP', 'TRANG_THAI_NHAP'];
+    assert(JSON.stringify(Object.keys(ordersList[0])) === JSON.stringify(listFields),
+      'GetAll giữ nguyên tên và thứ tự 10 cột');
+    assert(ordersList.filter(o => ['TESTORDF', 'TESTORDP', 'TESTORDE'].includes(o.MasoDDH))
+      .map(o => o.MasoDDH).join(',') === 'TESTORDP,TESTORDF,TESTORDE',
+      'GetAll trả đúng một dòng mỗi đơn và giảm dần theo mã khi trùng ngày');
 
     const ddhFull = ordersList.find(o => (o.MasoDDH || '').trim() === 'TESTORDF');
     const ddhPartial = ordersList.find(o => (o.MasoDDH || '').trim() === 'TESTORDP');
@@ -267,7 +313,56 @@ async function runTests() {
     assert(ddhFull && Number(ddhFull.TongTien) === 1000000 && Number(ddhFull.SoMatHang) === 2,
       'Tổng trị giá TongTien (1,000,000) và SoMatHang (2) của TESTORDF được tổng hợp chính xác');
 
+    // Mô phỏng phiếu thứ hai trong giao dịch riêng, không thay đổi dữ liệu cho các test sau.
+    const receiptTx = new sql.Transaction(pool);
+    await receiptTx.begin();
+    try {
+      const receipt = require('node:crypto').randomBytes(4).toString('hex');
+      await receiptTx.request().input('id', sql.NChar(8), receipt).query(`
+        INSERT INTO dbo.PhieuNhap (MAPN, NGAY, MasoDDH, MANV)
+        VALUES (@id, '2026-11-03', 'TESTORDP', 9901);
+        INSERT INTO dbo.CTPN (MAPN, MAVT, SOLUONG, DONGIA) VALUES (@id, 'TO01', 6, 50000);
+      `);
+      const splitOrder = (await receiptTx.request().execute('dbo.sp_DatHang_GetAll'))
+        .recordset.filter(o => o.MasoDDH === 'TESTORDP');
+      assert(splitOrder.length === 1 && splitOrder[0].TongSoLuongDat === 10 &&
+        splitOrder[0].TongTien === 500000 && splitOrder[0].SoMatHang === 1 &&
+        splitOrder[0].TRANG_THAI_NHAP === 'DA_NHAP_DU' && splitOrder[0].DA_CO_PHIEU_NHAP === 1,
+        'Hai phiếu nhập cùng vật tư (4 + 6) không nhân đôi số lượng, tiền hoặc số mặt hàng');
+      const splitDetail = await receiptTx.request().input('MasoDDH', sql.NChar(8), 'TESTORDP')
+        .execute('dbo.sp_DatHang_GetById');
+      const [master, lines] = splitDetail.recordsets;
+      assert(master[0].TRANG_THAI_NHAP === 'DA_NHAP_DU' && master[0].DA_CO_PHIEU_NHAP === 1 &&
+        master[0].TongTien === 500000 && master[0].TongSoLuongDat === 10 &&
+        master[0].SoMatHang === 1 && lines.length === 1 && lines[0].ThanhTien === 500000,
+        'GetById cộng đủ hai lần nhập mà không nhân đôi chi tiết đặt');
+
+      await receiptTx.request().input('id', sql.NChar(8), receipt).query(`
+        DELETE FROM dbo.CTPN WHERE MAPN = @id;
+        UPDATE dbo.PhieuNhap SET MasoDDH = 'TESTORDE' WHERE MAPN = @id;
+      `);
+      const headerOnly = await receiptTx.request().input('MasoDDH', sql.NChar(8), 'TESTORDE')
+        .execute('dbo.sp_DatHang_GetById');
+      assert(headerOnly.recordset[0].DA_CO_PHIEU_NHAP === 1 &&
+        headerOnly.recordset[0].TRANG_THAI_NHAP === 'NHAP_MOT_PHAN',
+        'GetById khóa đơn đã có phiếu nhập kể cả khi phiếu chưa có chi tiết');
+    } finally {
+      await receiptTx.rollback();
+    }
+
     const ddhFullDetails = await orderRepository.getById('TESTORDF');
+    const detailFields = ['MasoDDH', 'MAVT', 'TENVT', 'DVT', 'SOLUONG', 'DONGIA', 'ThanhTien'];
+    for (const id of ['TESTORDF', 'DDH_FAKE']) {
+      const { recordsets } = await pool.request().input('MasoDDH', sql.NChar(8), id)
+        .execute('dbo.sp_DatHang_GetById');
+      assert(recordsets.length === 2 &&
+        Object.keys(recordsets[0].columns).join() === listFields.join() &&
+        Object.keys(recordsets[1].columns).join() === detailFields.join() &&
+        (id === 'TESTORDF' ? recordsets[0].length === 1 &&
+          recordsets[1].map(d => d.MAVT).join() === 'TO01,TO02' :
+          recordsets.every(set => set.length === 0)),
+        'GetById giữ hai tập kết quả đúng thứ tự, đủ 10 và 7 cột cho ' + id);
+    }
     const ddhPartialDetails = await orderRepository.getById('TESTORDP');
     assert(ddhFullDetails !== null && (ddhFullDetails.MasoDDH || '').trim() === 'TESTORDF',
       'sp_DatHang_GetById trả về đúng Master đơn hàng TESTORDF');
@@ -308,7 +403,6 @@ async function runTests() {
     let errUpdateDDHFull = null;
     try {
       await orderRepository.update('TESTORDF', {
-        ngay: '2026-11-01',
         nhaCC: 'NCC Moi',
         details: [{ mavt: 'TO01', soluong: 10, dongia: 50000 }]
       });
@@ -346,7 +440,51 @@ async function runTests() {
     assert(updatedOrder && updatedOrder.NhaCC === 'Nhà Cung Cấp Đã Cập Nhật', 'Thông tin Master Nhà Cung Cấp đã được cập nhật chính xác');
     assert(updatedOrder && Array.isArray(updatedOrder.details) && updatedOrder.details.length === 2, '2 dòng chi tiết mới được ghi đè chính xác vào CTDDH');
 
-    await orderRepository.delete('TESTDD02');
+    const updateDirect = (id, json) => pool.request()
+      .input('MasoDDH', sql.NChar(8), id)
+      .input('NhaCC', sql.NVarChar(100), json === null ? 'NCC Direct' : 'NCC Invalid')
+      .input('ChiTietJSON', sql.NVarChar(sql.MAX), json)
+      .execute('dbo.sp_DatHang_Update');
+    assert(updatedOrder.NGAY.toISOString().startsWith('2026-11-01') && updatedOrder.MANV === 9901,
+      'Cập nhật giữ nguyên ngày lập và nhân viên kể cả khi truyền ngày khác');
+    const direct = await updateDirect('TESTDD02', null);
+    assert(direct.recordsets.length === 0, 'SP cập nhật không trả recordset');
+    const beforeErrors = await orderRepository.getById('TESTDD02');
+    assert(beforeErrors.NhaCC === 'NCC Direct' && beforeErrors.details.length === 2,
+      'Chi tiết NULL chỉ đổi nhà cung cấp');
+
+    const item = { mavt: 'TO01', soluong: 9, dongia: 0 };
+    for (const [id, json, number, label] of [
+      ['TESTDD01', null, 50001, 'Đơn không tồn tại'],
+      ['TESTORDP', null, 50001, 'Đơn nhập một phần'],
+      ['TESTDD02', JSON.stringify([item, { ...item, mavt: 'VTZZ' }]), 547, 'Vật tư không tồn tại'],
+      ['TESTDD02', JSON.stringify([item, item]), 2627, 'Trùng mã vật tư'],
+      ['TESTDD02', JSON.stringify([{ ...item, soluong: 0 }]), 547, 'Số lượng bằng 0'],
+      ['TESTDD02', '{', 13609, 'JSON sai cú pháp'],
+      ['TESTDD02', '[]', 50001, 'Mảng rỗng']
+    ]) {
+      let error;
+      try { await updateDirect(id, json); } catch (e) { error = e; }
+      assert(error?.number === number, `Update chặn lỗi: ${label}`);
+    }
+    const afterErrors = await orderRepository.getById('TESTDD02');
+    assert(afterErrors.NhaCC === beforeErrors.NhaCC &&
+      JSON.stringify(afterErrors.details) === JSON.stringify(beforeErrors.details),
+      'Cập nhật lỗi không làm mất chi tiết cũ');
+
+    const supplierSession = {};
+    const supplierResult = await orderService.updateOrder('TESTDD02', {
+      nhaCC: 'NCC Only',
+      details: [{ mavt: 'TO02', soluong: 15, dongia: 20000 }, { mavt: 'TO01', soluong: 25, dongia: 90000 }]
+    }, supplierSession);
+    assert(supplierResult === undefined && supplierSession.orderUndoAction.data.details === null,
+      'Đảo thứ tự vật tư không làm ghi lại chi tiết khi sửa nhà cung cấp và Undo');
+    await orderService.undoOrder(supplierSession);
+    const restored = await orderRepository.getById('TESTDD02');
+    assert(restored.NhaCC === 'NCC Direct' && restored.details.length === 2, 'Undo riêng nhà cung cấp');
+
+    const repositoryDelete = await orderRepository.delete('TESTDD02');
+    assert(repositoryDelete === undefined, 'Repository xóa không trả cờ thành công dư thừa');
 
     // -------------------------------------------------------------
     // TEST SUITE 6: CƠ CHẾ PHỤC HỒI (UNDO) 1 BƯỚC GẦN NHẤT
@@ -399,7 +537,8 @@ async function runTests() {
     assert(checkUndoUpdateDB.details.length === 1 && Number(checkUndoUpdateDB.details[0].SOLUONG) === 10,
       'Chi tiết CTDDH được hoàn tác về chính xác 1 dòng ban đầu (SL: 10)');
 
-    await orderService.deleteOrder('TESTUN02', mockSession);
+    const deleteResult = await orderService.deleteOrder('TESTUN02', mockSession);
+    assert(deleteResult === undefined, 'Service xóa không trả cờ thành công dư thừa');
     assert(mockSession.orderUndoAction && mockSession.orderUndoAction.action === 'DELETE',
       'orderService.deleteOrder lưu vết Undo DELETE cùng snapshot đơn vào session');
 
@@ -457,7 +596,6 @@ async function runTests() {
       `sp_DatHang_Create KHÔNG làm thay đổi tồn kho TO01 (giữ nguyên ${initTO01})`);
 
     await orderService.updateOrder('TESTST01', {
-      ngay: '2026-11-27',
       nhaCC: 'NCC Kiểm Tra Tồn',
       details: [
         { mavt: 'TO01', soluong: 25, dongia: 85000 },

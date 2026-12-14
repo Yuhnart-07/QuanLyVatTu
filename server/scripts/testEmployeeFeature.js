@@ -147,7 +147,7 @@ async function runTests() {
     assert(spUpdateBR01Caught, 'Stored Procedure sp_NhanVien_Update chặn cập nhật Lương < 5,000,000 (BR01 / CK_Nhanvien_Luong)');
 
     // -------------------------------------------------------------
-    // TEST SUITE 3: STORED PROCEDURE CHẶN XÓA THEO BR11 (DỮ LIỆU CÔ LẬP)
+    // TEST SUITE 3: KHÓA XÓA TRÊN DANH SÁCH VÀ RÀNG BUỘC KHÓA NGOẠI (BR11)
     // -------------------------------------------------------------
     console.log('\n[3/5] Kiem thu Rang buoc BR11: Chan xoa nhan vien da lap phieu...');
 
@@ -167,44 +167,34 @@ async function runTests() {
       INSERT INTO dbo.CTPX (MAPX, MAVT, SOLUONG, DONGIA) VALUES ('TE_PX01', 'TE01', 2, 12000);
     `);
 
-    // Test 3.1: Xóa NV 9901 (Đã lập Đơn đặt hàng TE_DD01) -> Phải bị chặn
-    let deleteNV1Caught = false;
-    let deleteNV1Msg = '';
-    try {
-      await employeeRepository.delete(9901);
-    } catch (err) {
-      deleteNV1Caught = true;
-      deleteNV1Msg = err.message;
-    }
-    assert(deleteNV1Caught && (deleteNV1Msg.includes('BR11') || deleteNV1Msg.includes('Đơn đặt hàng')),
-      'sp_NhanVien_Delete chặn xóa MANV test 9901 vì đã lập Đơn đặt hàng (BR11)');
+    const employees = await employeeRepository.getAll();
+    const lockReasons = new Map(employees.map(e => [e.MANV, e.LY_DO_KHOA_XOA]));
+    const cases = [
+      [9901, 'FK_DatHang_NhanVien', 'đơn đặt hàng'],
+      [9902, 'FK_PhieuNhap_NhanVien', 'phiếu nhập'],
+      [9903, 'FK_PhieuXuat_NhanVien', 'phiếu xuất']
+    ];
 
-    // Test 3.2: Xóa NV 9902 (Đã lập Phiếu nhập TE_PN01) -> Phải bị chặn
-    let deleteNV2Caught = false;
-    try {
-      await employeeRepository.delete(9902);
-    } catch (err) {
-      deleteNV2Caught = true;
-    }
-    assert(deleteNV2Caught, 'sp_NhanVien_Delete chặn xóa MANV test 9902 vì đã lập Phiếu nhập (BR11)');
+    for (const [manv, constraint, reason] of cases) {
+      assert(lockReasons.get(manv) === `Không thể xóa do đã lập ${reason}`,
+        `GetAll khóa xóa NV ${manv} và hiển thị lý do đã lập ${reason}`);
 
-    // Test 3.3: Xóa NV 9903 (Đã lập Phiếu xuất TE_PX01) -> Phải bị chặn
-    let deleteNV3Caught = false;
-    try {
-      await employeeRepository.delete(9903);
-    } catch (err) {
-      deleteNV3Caught = true;
+      let deleteError;
+      try {
+        await employeeRepository.delete(manv);
+      } catch (err) {
+        deleteError = err;
+      }
+      assert(deleteError?.number === 547 && deleteError.message.includes(constraint),
+        `Xóa NV ${manv} bị chặn bởi ${constraint} (SQL 547, BR11)`);
+      assert((await employeeRepository.getById(manv))?.MANV === manv,
+        `NV ${manv} vẫn tồn tại sau khi bị chặn xóa`);
     }
-    assert(deleteNV3Caught, 'sp_NhanVien_Delete chặn xóa MANV test 9903 vì đã lập Phiếu xuất (BR11)');
 
-    // Test 3.4: Xóa NV 99 (Chưa lập phiếu nào) -> Phải xóa thành công
-    let deleteNV99Success = false;
-    try {
-      deleteNV99Success = await employeeRepository.delete(99);
-    } catch (err) {
-      console.error(err);
-    }
-    assert(deleteNV99Success, 'sp_NhanVien_Delete cho phép xóa NV 99 vì chưa từng lập đơn/phiếu');
+    assert(lockReasons.get(99) === null, 'GetAll không khóa xóa NV 99 chưa lập chứng từ');
+    await employeeRepository.delete(99);
+    assert(await employeeRepository.getById(99) === null,
+      'sp_NhanVien_Delete xóa thành công NV 99 chưa lập chứng từ');
 
     // -------------------------------------------------------------
     // TEST SUITE 4: CƠ CHẾ PHỤC HỒI (UNDO) 1 BƯỚC GẦN NHẤT

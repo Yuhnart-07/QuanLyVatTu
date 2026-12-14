@@ -17,20 +17,18 @@ BEGIN
     SET NOCOUNT ON;
 
     -- 1. Đọc Master theo PK_DatHang; nếu không tồn tại thì trả về 2 tập rỗng
-    DECLARE @Found BIT = 0;
     DECLARE @NGAY DATE;
     DECLARE @NhaCC NVARCHAR(100);
     DECLARE @MANV INT;
 
     SELECT
-        @Found = 1,
         @NGAY = NGAY,
         @NhaCC = NhaCC,
         @MANV = MANV
     FROM dbo.DatHang WITH (INDEX = PK_DatHang)
     WHERE MasoDDH = @MasoDDH;
 
-    IF @Found = 0
+    IF @@ROWCOUNT = 0
     BEGIN
         SELECT
             CAST(NULL AS NCHAR(8))       AS MasoDDH,
@@ -78,19 +76,9 @@ BEGIN
     FROM dbo.CTDDH WITH (INDEX = PK_CTDDH)
     WHERE MasoDDH = @MasoDDH;
 
-    DECLARE @TongTien FLOAT = 0;
-    DECLARE @SoMatHang INT = 0;
-    DECLARE @TongSoLuongDat INT = 0;
-
-    SELECT
-        @TongTien = ISNULL(SUM(SOLUONG * DONGIA), 0),
-        @SoMatHang = COUNT(1),
-        @TongSoLuongDat = ISNULL(SUM(SOLUONG), 0)
-    FROM @CT;
-
-    -- 4. Kiểm tra phiếu nhập 1 lần duy nhất; chỉ truy vấn CTPN khi thực sự đã có phiếu nhập
+    -- 4. Xác định cờ khóa từ phiếu nhập, kể cả phiếu chưa có chi tiết
     DECLARE @PNList TABLE (
-        MAPN NCHAR(8) NOT NULL PRIMARY KEY
+        MAPN NCHAR(8) NOT NULL
     );
 
     INSERT INTO @PNList (MAPN)
@@ -99,32 +87,36 @@ BEGIN
     WHERE MasoDDH = @MasoDDH;
 
     DECLARE @HasPhieuNhap INT = CASE WHEN @@ROWCOUNT > 0 THEN 1 ELSE 0 END;
-    DECLARE @TrangThaiNhap VARCHAR(20) = 'CHUA_NHAP';
 
-    IF @HasPhieuNhap = 1
-    BEGIN
-        DECLARE @SoMatHangConThieu INT = 0;
+    -- 5. Gom các lần nhập theo vật tư trước khi tổng hợp đơn hàng
+    DECLARE @TongTien FLOAT;
+    DECLARE @SoMatHang INT;
+    DECLARE @TongSoLuongDat INT;
+    DECLARE @TrangThaiNhap VARCHAR(20);
 
-        ;WITH DaNhapCTE AS (
-            SELECT
-                ctpn.MAVT,
-                SUM(ctpn.SOLUONG) AS TongDaNhap
-            FROM @PNList pn
-            INNER JOIN (
-                SELECT MAPN, MAVT, SOLUONG
-                FROM dbo.CTPN WITH (INDEX = PK_CTPN)
-            ) ctpn ON pn.MAPN = ctpn.MAPN
-            GROUP BY ctpn.MAVT
-        )
-        SELECT @SoMatHangConThieu = SUM(CASE WHEN ct.SOLUONG > ISNULL(dn.TongDaNhap, 0) THEN 1 ELSE 0 END)
-        FROM @CT ct
-        LEFT JOIN DaNhapCTE dn ON ct.MAVT = dn.MAVT;
-
-        SET @TrangThaiNhap = CASE
-            WHEN ISNULL(@SoMatHangConThieu, 0) > 0 THEN 'NHAP_MOT_PHAN'
+    ;WITH DaNhap AS (
+        SELECT ct.MAVT, SUM(ct.SOLUONG) AS TongDaNhap
+        FROM @PNList pn
+        INNER JOIN (
+            SELECT MAPN, MAVT, SOLUONG
+            FROM dbo.CTPN WITH (INDEX = PK_CTPN)
+        ) ct ON ct.MAPN = pn.MAPN
+        GROUP BY ct.MAVT
+    )
+    SELECT
+        @TongTien = ISNULL(SUM(ct.SOLUONG * ct.DONGIA), 0),
+        @SoMatHang = COUNT(*),
+        @TongSoLuongDat = ISNULL(SUM(ct.SOLUONG), 0),
+        @TrangThaiNhap = CASE
+            WHEN @HasPhieuNhap = 0 THEN 'CHUA_NHAP'
+            WHEN MAX(CASE WHEN ct.SOLUONG > ISNULL(dn.TongDaNhap, 0)
+                          THEN 1 ELSE 0 END) = 1 THEN 'NHAP_MOT_PHAN'
             ELSE 'DA_NHAP_DU'
-        END;
-    END
+        END
+    FROM @CT ct
+    LEFT JOIN DaNhap dn ON dn.MAVT = ct.MAVT
+    -- Chọn kế hoạch theo số vật tư và phiếu nhập của đơn đang xem.
+    OPTION (RECOMPILE);
 
     -- Recordset 1: Trả thẳng các biến đã tính (0 phép JOIN)
     SELECT

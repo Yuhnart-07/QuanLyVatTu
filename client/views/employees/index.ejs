@@ -5,10 +5,10 @@
 <!-- Tham chiếu: De.md Mục II.1.1, PhanTichNghiepVu.md UC01, BR01, BR11 -->
 <!-- ======================================================= -->
 
-<div class="space-y-6">
+<div class="employee-page space-y-6">
 
   <!-- 1. BREADCRUMB & TIÊU ĐỀ TRANG -->
-  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+  <div class="flex flex-wrap justify-between items-center gap-4">
     <div>
       <h1 class="text-2xl font-bold text-slate-900 tracking-tight">
         Quản Lý Nhân Viên
@@ -44,13 +44,13 @@
   </div>
 
   <!-- 2. THẺ THỐNG KÊ TỔNG QUAN (QUICK METRICS) -->
-  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+  <div class="employee-stats grid grid-cols-3 gap-4">
     <!-- Tổng số nhân viên -->
     <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
       <div>
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tổng Nhân Sự</div>
         <div class="text-2xl font-bold text-slate-900 mt-1" id="statTotalEmployees">
-          <%= (typeof employees !== 'undefined' && employees) ? employees.length : 0 %>
+          <%= (typeof employees !== 'undefined' && employees) ? employees.length.toLocaleString('vi-VN') : 0 %>
         </div>
       </div>
       <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
@@ -63,7 +63,7 @@
       <div>
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Quy Tắc Lương Tối Thiểu</div>
         <div class="text-2xl font-bold text-emerald-600 mt-1">
-          5,000,000 đ
+          5.000.000 đ
         </div>
       </div>
       <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl" title="Lương tối thiểu từ 5.000.000 VNĐ">

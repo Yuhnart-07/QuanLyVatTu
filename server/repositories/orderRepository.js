@@ -34,29 +34,24 @@ exports.create = async ({ masoDDH, ngay, nhaCC, manv, details }) => {
   // BẮT BUỘC THEO RULE 01: Ép mảng detail thành JSON string
   const detailJson = JSON.stringify(details);
 
-  const result = await pool.request()
+  await pool.request()
     .input('MasoDDH', sql.NChar(8), masoDDH)
     .input('NGAY', sql.Date, ngay || null)
     .input('NhaCC', sql.NVarChar(100), nhaCC)
     .input('MANV', sql.Int, manv)
     .input('ChiTietJSON', sql.NVarChar(sql.MAX), detailJson)
     .execute('dbo.sp_DatHang_Create');
-
-  return (result.recordset && result.recordset[0]) || { masoDDH, ngay, nhaCC, manv };
 };
 
-exports.update = async (masoDDH, { ngay, nhaCC, details }) => {
+exports.update = async (masoDDH, { nhaCC, details }) => {
   const pool = await getPool();
   const detailJson = details ? JSON.stringify(details) : null;
 
-  const result = await pool.request()
+  await pool.request()
     .input('MasoDDH', sql.NChar(8), masoDDH)
-    .input('NGAY', sql.Date, ngay || null)
     .input('NhaCC', sql.NVarChar(100), nhaCC)
     .input('ChiTietJSON', sql.NVarChar(sql.MAX), detailJson)
     .execute('dbo.sp_DatHang_Update');
-
-  return (result.recordset && result.recordset[0]) || { masoDDH, ngay, nhaCC };
 };
 
 exports.delete = async (masoDDH) => {
@@ -64,5 +59,4 @@ exports.delete = async (masoDDH) => {
   await pool.request()
     .input('MasoDDH', sql.NChar(8), masoDDH)
     .execute('dbo.sp_DatHang_Delete');
-  return true;
 };

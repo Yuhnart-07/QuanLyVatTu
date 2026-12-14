@@ -116,7 +116,7 @@ function updateOrderStatistics(list) {
   const count = list.length;
   const totalValue = list.reduce((sum, item) => sum + (Number(item.TongTien) || 0), 0);
 
-  if (totalCountEl) totalCountEl.innerText = count.toString();
+  if (totalCountEl) totalCountEl.innerText = formatCurrency(count);
   if (totalValueEl) totalValueEl.innerText = `${formatCurrency(totalValue)} VNĐ`;
 }
 
@@ -329,24 +329,24 @@ function updatePaginationControls(start, end, total, page, totalPages) {
 
   // Cập nhật text Tổng X đơn
   if (orderTotalCount) {
-    orderTotalCount.innerText = total.toString();
+    orderTotalCount.innerText = formatCurrency(total);
   }
   // Cập nhật số trang hiện tại & tổng trang
   if (currentPageNum) {
-    currentPageNum.innerText = total === 0 ? '0' : page.toString();
+    currentPageNum.innerText = total === 0 ? '0' : formatCurrency(page);
   }
   if (totalPageNum) {
-    totalPageNum.innerText = Math.max(1, totalPages).toString();
+    totalPageNum.innerText = formatCurrency(Math.max(1, totalPages));
   }
 
   // Fallback nếu còn component pagination cũ
   const pageRangeText = document.getElementById('pageRangeText');
   const totalRecordsText = document.getElementById('totalRecordsText');
   if (pageRangeText) {
-    pageRangeText.innerText = total === 0 ? '0 - 0' : `${start} - ${end}`;
+    pageRangeText.innerText = total === 0 ? '0 - 0' : `${formatCurrency(start)} - ${formatCurrency(end)}`;
   }
   if (totalRecordsText) {
-    totalRecordsText.innerText = total.toString();
+    totalRecordsText.innerText = formatCurrency(total);
   }
 
   // Cập nhật trạng thái nút Trước / Sau (giữ cursor-default, không dùng cursor-not-allowed theo yêu cầu)
@@ -1079,37 +1079,6 @@ function handleSubFormMaterialChange(rowId, selectEl) {
 }
 
 /**
- * Định dạng số với dấu chấm phân cách hàng nghìn và giữ nguyên vị trí con trỏ chuột
- */
-function formatNumberWithCursor(inputEl, rawNum) {
-  const oldVal = inputEl.value;
-  const oldCursor = inputEl.selectionStart !== null ? inputEl.selectionStart : oldVal.length;
-  const digitsBeforeCursor = oldVal.slice(0, oldCursor).replace(/\D/g, '').length;
-
-  const formatted = (rawNum !== '' && rawNum !== undefined && !isNaN(rawNum)) ? formatCurrency(rawNum) : '';
-  inputEl.value = formatted;
-
-  // Tính lại vị trí con trỏ mới dựa trên số lượng chữ số phía trước
-  let newCursor = formatted.length;
-  let digitCount = 0;
-  for (let i = 0; i < formatted.length; i++) {
-    if (/\d/.test(formatted[i])) {
-      digitCount++;
-    }
-    if (digitCount === digitsBeforeCursor) {
-      newCursor = i + 1;
-      break;
-    }
-  }
-  if (digitCount < digitsBeforeCursor || digitsBeforeCursor === 0) {
-    newCursor = digitsBeforeCursor === 0 ? 0 : formatted.length;
-  }
-  try {
-    inputEl.setSelectionRange(newCursor, newCursor);
-  } catch (e) {}
-}
-
-/**
  * Tăng / Giảm giá trị Số lượng hoặc Đơn giá khi người dùng bấm nút mũi tên hoặc phím mũi tên
  */
 function stepSubFormValue(rowId, field, delta) {
@@ -1184,7 +1153,7 @@ function handleSubFormQtyPriceChange(rowId, field, inputEl) {
   } else {
     const numVal = parseInt(rawDigits, 10) || 0;
     row[field] = numVal;
-    formatNumberWithCursor(inputEl, numVal);
+    setGroupedValue(inputEl, formatCurrency(numVal));
   }
 
   // Cập nhật lại thành tiền của dòng hiện tại
@@ -1219,7 +1188,7 @@ function recalculateSubFormSummary() {
     return sum + (q * p);
   }, 0);
 
-  if (itemCountEl) itemCountEl.innerText = itemCount.toString();
+  if (itemCountEl) itemCountEl.innerText = formatCurrency(itemCount);
   if (totalQtyEl) totalQtyEl.innerText = formatCurrency(totalQty);
   if (grandTotalEl) grandTotalEl.innerText = `${formatCurrency(grandTotal)} VNĐ`;
 }
@@ -1256,7 +1225,7 @@ async function handleOrderFormSubmit(event) {
   // 2. Kiểm tra Ngày lập đơn
   const ngayEl = document.getElementById('orderNgay');
   const ngay = ngayEl?.value || '';
-  if (!ngay) {
+  if (currentMode === 'CREATE' && !ngay) {
     showToast('warning', 'Vui lòng chọn Ngày lập đơn đặt hàng.');
     ngayEl?.focus();
     ngayEl?.classList.add('border-rose-500');
@@ -1362,7 +1331,6 @@ async function handleOrderFormSubmit(event) {
       // Gọi API Cập nhật đơn đặt hàng (PUT)
       const targetMasoDDH = selectedOrderCode || masoDDH;
       const payload = {
-        ngay,
         nhaCC,
         details: validDetails
       };

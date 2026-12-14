@@ -29,7 +29,7 @@ exports.getOrderById = async (masoDDH) => {
 
 exports.createOrder = async ({ masoDDH, ngay, nhaCC, manv, details }, session = null) => {
   const cleanMasoDDH = masoDDH.trim().toUpperCase();
-  const result = await orderRepository.create({
+  await orderRepository.create({
     masoDDH: cleanMasoDDH,
     ngay: ngay || null,
     nhaCC: nhaCC.trim(),
@@ -45,11 +45,22 @@ exports.createOrder = async ({ masoDDH, ngay, nhaCC, manv, details }, session = 
       data: { masoDDH: cleanMasoDDH }
     };
   }
-
-  return result;
 };
 
-exports.updateOrder = async (masoDDH, { ngay, nhaCC, details }, session = null) => {
+function detailsChanged(previous, incoming) {
+  if (incoming == null) return false;
+  if (!incoming.length || incoming.length !== previous.length) return true;
+
+  const byCode = new Map(previous.map(item => [item.mavt, item]));
+  return incoming.some(item => {
+    const code = item.mavt.trim().toUpperCase();
+    const old = byCode.get(code);
+    byCode.delete(code);
+    return !old || old.soluong !== Number(item.soluong) || old.dongia !== Number(item.dongia);
+  });
+}
+
+exports.updateOrder = async (masoDDH, { nhaCC, details }, session = null) => {
   const cleanMasoDDH = masoDDH.trim().toUpperCase();
 
   // Lấy dữ liệu đầy đủ hiện tại trước khi cập nhật để lưu vết Undo
@@ -60,13 +71,15 @@ exports.updateOrder = async (masoDDH, { ngay, nhaCC, details }, session = null) 
     throw error;
   }
 
-  // Nghiệp vụ ERP: Ngày lập đơn đặt hàng là cố định (không cho phép sửa ngày)
-  const immutableNgay = oldOrder.NGAY ? new Date(oldOrder.NGAY).toISOString().split('T')[0] : (ngay || null);
-
-  const result = await orderRepository.update(cleanMasoDDH, {
-    ngay: immutableNgay,
+  const previous = oldOrder.details.map(d => ({
+    mavt: d.MAVT.trim().toUpperCase(),
+    soluong: Number(d.SOLUONG),
+    dongia: Number(d.DONGIA)
+  }));
+  const replaceDetails = detailsChanged(previous, details);
+  await orderRepository.update(cleanMasoDDH, {
     nhaCC: nhaCC.trim(),
-    details
+    details: replaceDetails ? details : null
   });
 
   // Lưu vết phục hồi (Undo) 1 bước gần nhất vào phiên làm việc
@@ -76,19 +89,32 @@ exports.updateOrder = async (masoDDH, { ngay, nhaCC, details }, session = null) 
       description: `Cập nhật đơn đặt hàng ${cleanMasoDDH}`,
       data: {
         masoDDH: cleanMasoDDH,
-        ngay: oldOrder.NGAY ? new Date(oldOrder.NGAY).toISOString().split('T')[0] : null,
         nhaCC: oldOrder.NhaCC,
-        details: (oldOrder.details || []).map(d => ({
-          mavt: (d.MAVT || '').trim().toUpperCase(),
-          soluong: Number(d.SOLUONG),
-          dongia: Number(d.DONGIA)
-        }))
+        details: replaceDetails ? previous : null
       }
     };
   }
 
-  return result;
 };
+
+function receivedOrderError() {
+  const error = new Error('Không thể xóa đơn đặt hàng này vì đã phát sinh phiếu nhập kho.');
+  error.status = 400;
+  error.code = 'BUSINESS_RULE_VIOLATION';
+  return error;
+}
+
+// Phiếu nhập có thể phát sinh sau khi đọc đơn hoặc trước khi hoàn tác tạo đơn.
+async function deleteStoredOrder(masoDDH) {
+  try {
+    await orderRepository.delete(masoDDH);
+  } catch (err) {
+    if (err.number === 547 && err.message.includes('FK_PhieuNhap_DatHang')) {
+      throw receivedOrderError();
+    }
+    throw err;
+  }
+}
 
 exports.deleteOrder = async (masoDDH, session = null) => {
   if (!masoDDH || !masoDDH.trim()) {
@@ -107,8 +133,8 @@ exports.deleteOrder = async (masoDDH, session = null) => {
     throw error;
   }
 
-  // Thực thi xóa (nếu có phiếu nhập, SP sp_DatHang_Delete sẽ chặn và ném lỗi 50001 tại đây)
-  await orderRepository.delete(cleanMasoDDH);
+  if (oldOrder.DA_CO_PHIEU_NHAP) throw receivedOrderError();
+  await deleteStoredOrder(cleanMasoDDH);
 
   // Lưu vết phục hồi (Undo) 1 bước gần nhất vào phiên làm việc
   if (session) {
@@ -129,7 +155,6 @@ exports.deleteOrder = async (masoDDH, session = null) => {
     };
   }
 
-  return true;
 };
 
 exports.undoOrder = async (session) => {
@@ -145,7 +170,7 @@ exports.undoOrder = async (session) => {
   switch (lastAction.action) {
     case 'CREATE':
       // Hoàn tác thao tác Lập đơn mới -> Xóa đơn vừa tạo
-      await orderRepository.delete(lastAction.data.masoDDH);
+      await deleteStoredOrder(lastAction.data.masoDDH);
       undoResult = {
         action: 'CREATE',
         message: `Đã hoàn tác: Xóa đơn đặt hàng vừa lập ${lastAction.data.masoDDH}.`
@@ -153,9 +178,8 @@ exports.undoOrder = async (session) => {
       break;
 
     case 'UPDATE':
-      // Hoàn tác thao tác Cập nhật -> Ghi đè lại dữ liệu và danh sách chi tiết cũ
+      // Chi tiết NULL giữ nguyên vật tư khi chỉ hoàn tác nhà cung cấp.
       await orderRepository.update(lastAction.data.masoDDH, {
-        ngay: lastAction.data.ngay,
         nhaCC: lastAction.data.nhaCC,
         details: lastAction.data.details
       });

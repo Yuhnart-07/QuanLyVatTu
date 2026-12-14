@@ -19,11 +19,7 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        -- 1. Kiểm tra ràng buộc phiếu nhập: Đã có phiếu nhập thì CẤM XÓA
-        IF EXISTS (SELECT 1 FROM dbo.PhieuNhap WITH (INDEX = IX_PhieuNhap_MasoDDH) WHERE MasoDDH = @MasoDDH)
-            THROW 50001, N'Không thể xóa đơn đặt hàng này vì đã phát sinh phiếu nhập kho.', 1;
-
-        -- 3. Xóa chi tiết (PK_CTDDH) và chứng từ cha (PK_DatHang)
+        -- Xóa chi tiết trước. Nếu FK_PhieuNhap_DatHang chặn xóa đơn, hoàn tác cả hai bảng.
         DELETE ct
         FROM dbo.CTDDH ct WITH (INDEX = PK_CTDDH)
         WHERE ct.MasoDDH = @MasoDDH;
@@ -32,9 +28,10 @@ BEGIN
         FROM dbo.DatHang d WITH (INDEX = PK_DatHang)
         WHERE d.MasoDDH = @MasoDDH;
 
-        COMMIT TRANSACTION;
+        IF @@ROWCOUNT = 0
+            THROW 50001, N'Đơn đặt hàng không tồn tại trong hệ thống.', 1;
 
-        SELECT 1 AS Success;
+        COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0

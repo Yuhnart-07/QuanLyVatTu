@@ -19,7 +19,7 @@ function errorMiddleware(err, req, res, next) {
   } else if (statusCode === 403) {
     errorCode = 'FORBIDDEN';
   } else if (statusCode === 400) {
-    errorCode = 'BAD_REQUEST';
+    errorCode = err.code === 'BUSINESS_RULE_VIOLATION' ? err.code : 'BAD_REQUEST';
   }
 
   // ----- Ánh xạ lỗi từ SQL Server Error Number -----

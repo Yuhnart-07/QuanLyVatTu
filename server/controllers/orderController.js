@@ -58,7 +58,7 @@ exports.create = async (req, res, next) => {
       });
     }
 
-    const result = await orderService.createOrder({
+    await orderService.createOrder({
       masoDDH,
       ngay: ngay || null,
       nhaCC,
@@ -69,7 +69,6 @@ exports.create = async (req, res, next) => {
     res.status(201).json({
       success: true,
       message: 'Lập đơn đặt hàng thành công.',
-      data: result,
       undoState: orderService.getUndoState(req.session)
     });
   } catch (err) {
@@ -79,12 +78,11 @@ exports.create = async (req, res, next) => {
 
 exports.update = async (req, res, next) => {
   try {
-    const { ngay, nhaCC, details } = req.body;
-    const result = await orderService.updateOrder(req.params.id, { ngay, nhaCC, details }, req.session);
+    const { nhaCC, details } = req.body;
+    await orderService.updateOrder(req.params.id, { nhaCC, details }, req.session);
     res.json({
       success: true,
       message: 'Cập nhật đơn đặt hàng thành công.',
-      data: result,
       undoState: orderService.getUndoState(req.session)
     });
   } catch (err) {

@@ -79,7 +79,7 @@ function updateStatistics(list) {
   const totalSalary = list.reduce((sum, item) => sum + (Number(item.LUONG) || 0), 0);
   const avgSalary = count > 0 ? Math.round(totalSalary / count) : 0;
 
-  if (totalCountEl) totalCountEl.innerText = count.toString();
+  if (totalCountEl) totalCountEl.innerText = formatCurrency(count);
   if (totalSalaryEl) totalSalaryEl.innerText = formatCurrency(totalSalary) + ' đ';
   if (avgSalaryEl) avgSalaryEl.innerText = formatCurrency(avgSalary) + ' đ';
 }
@@ -227,10 +227,10 @@ function updatePaginationControls(total, totalPages, start, end) {
   const pageContainer = document.getElementById('pageNumbersContainer');
 
   if (pageRangeText) {
-    pageRangeText.innerText = total > 0 ? `${start} - ${end}` : '0 - 0';
+    pageRangeText.innerText = total > 0 ? `${formatCurrency(start)} - ${formatCurrency(end)}` : '0 - 0';
   }
   if (totalRecordsText) {
-    totalRecordsText.innerText = total.toString();
+    totalRecordsText.innerText = formatCurrency(total);
   }
   if (btnPrev) {
     btnPrev.disabled = (currentPage <= 1);
@@ -256,16 +256,16 @@ function updatePaginationControls(total, totalPages, start, end) {
         return `
           <button type="button" 
             class="w-7 h-7 flex items-center justify-center rounded-lg bg-[#0088ff] text-white font-semibold text-xs shadow-sm"
-            title="Trang ${p}">
-            ${p}
+            title="Trang ${formatCurrency(p)}">
+            ${formatCurrency(p)}
           </button>
         `;
       }
       return `
         <button type="button" onclick="goToPage(${p})"
           class="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium text-xs transition"
-          title="Đến trang ${p}">
-          ${p}
+          title="Đến trang ${formatCurrency(p)}">
+          ${formatCurrency(p)}
         </button>
       `;
     }).join('');
@@ -344,10 +344,11 @@ function goToNextPage() {
 /**
  * Vẽ lại toàn bộ bảng danh sách nhân viên (hỗ trợ gọi từ bên ngoài)
  */
-function renderEmployeeTable(employees) {
+function renderEmployeeTable(employees, { preserveView = false } = {}) {
   currentEmployees = employees || [];
-  filteredEmployees = [...currentEmployees];
-  currentPage = 1;
+  if (!preserveView) currentPage = 1;
+  const query = preserveView ? document.getElementById('employeeSearch')?.value : '';
+  filterEmployees(query);
   renderPaginatedTable();
   updateStatistics(currentEmployees);
 }
@@ -356,7 +357,13 @@ function renderEmployeeTable(employees) {
  * Xử lý tìm kiếm thời gian thực thông minh trên giao diện kết hợp Phân trang
  */
 function handleEmployeeSearch(e) {
-  const query = (e.target.value || '').trim();
+  filterEmployees(e.target.value);
+  currentPage = 1;
+  renderPaginatedTable();
+}
+
+function filterEmployees(value) {
+  const query = (value || '').trim();
   const matcher = (typeof window.matchSearchTerms === 'function') 
     ? window.matchSearchTerms 
     : (typeof matchSearchTerms === 'function' ? matchSearchTerms : null);
@@ -384,9 +391,6 @@ function handleEmployeeSearch(e) {
       return searchFields.join(' ').toLowerCase().includes(query.toLowerCase());
     });
   }
-
-  currentPage = 1;
-  renderPaginatedTable();
 }
 
 /**
@@ -419,10 +423,10 @@ function openCreateEmployeeModal() {
             <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">
               Lương Cơ Bản <span class="text-rose-500">*</span>
             </label>
-            <input type="number" id="inpLuong" name="luong" value="5000000" min="5000000" step="500000" required
+            <input type="text" inputmode="decimal" oninput="formatGroupedInput(this, event)" id="inpLuong" name="luong" value="5.000.000" required
               class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-semibold text-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0088ff]/20 focus:border-[#0088ff] transition">
             <span class="text-[11px] text-amber-600 mt-0.5 block font-medium">
-              <i class="fa-solid fa-triangle-exclamation mr-1"></i>Lương tối thiểu 5,000,000 VNĐ.
+              <i class="fa-solid fa-triangle-exclamation mr-1"></i>Lương tối thiểu 5.000.000 VNĐ.
             </span>
           </div>
         </div>
@@ -521,10 +525,10 @@ async function editEmployee(manv) {
               <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">
                 Lương Cơ Bản <span class="text-rose-500">*</span>
               </label>
-              <input type="number" id="inpLuong" name="luong" value="${emp.LUONG || 5000000}" min="5000000" step="500000" required
+              <input type="text" inputmode="decimal" oninput="formatGroupedInput(this, event)" id="inpLuong" name="luong" value="${salaryFormatter.format(emp.LUONG ?? 5000000)}" required
                 class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm font-semibold text-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0088ff]/20 focus:border-[#0088ff] transition">
               <span class="text-[11px] text-amber-600 mt-0.5 block font-medium">
-                <i class="fa-solid fa-triangle-exclamation mr-1"></i>Lương tối thiểu 5,000,000 VNĐ.
+                <i class="fa-solid fa-triangle-exclamation mr-1"></i>Lương tối thiểu 5.000.000 VNĐ.
               </span>
             </div>
           </div>
@@ -607,7 +611,7 @@ async function handleEmployeeSubmit(e, action, manv = null) {
   const ten = (form.ten.value || '').trim();
   const diachi = (form.diachi.value || '').trim();
   const ngaysinh = form.ngaysinh.value || null;
-  const luong = parseFloat(form.luong.value);
+  const luong = parseGroupedNumber(form.luong.value);
   const ghichu = (form.ghichu.value || '').trim();
 
   // ----- LỚP 1 VALIDATION: FRONTEND UX -----
@@ -621,8 +625,8 @@ async function handleEmployeeSubmit(e, action, manv = null) {
     form.ten.focus();
     return;
   }
-  if (isNaN(luong) || luong < 5000000) {
-    showToast('error', 'Lương nhân viên phải là số và tối thiểu từ 5,000,000 VNĐ.');
+  if (!Number.isFinite(luong) || luong < 5000000) {
+    showToast('error', 'Lương nhân viên phải là số và tối thiểu từ 5.000.000 VNĐ.');
     form.luong.focus();
     return;
   }
@@ -697,7 +701,10 @@ function deleteEmployee(manv, fullName) {
         updateUndoButton(res.undoState);
         await reloadEmployeeList();
       } catch (err) {
-        // apiRequest tự động hiển thị toast lỗi (ví dụ lỗi BR11 từ Stored Procedure)
+        // Chứng từ có thể phát sinh sau khi danh sách được tải.
+        if (err.errorCode === 'CONSTRAINT_VIOLATION') {
+          await reloadEmployeeList({ preserveView: true });
+        }
       }
     }
   });
@@ -763,11 +770,10 @@ function updateUndoButton(undoState) {
 /**
  * Tải lại danh sách nhân viên từ Backend mà không reload toàn trang
  */
-async function reloadEmployeeList() {
+async function reloadEmployeeList(options) {
   try {
     const res = await apiRequest('/employees');
-    currentEmployees = res.data || [];
-    renderEmployeeTable(currentEmployees);
+    renderEmployeeTable(res.data, options);
     updateUndoButton(res.undoState);
   } catch (err) {
     console.error('Lỗi nạp lại danh sách nhân viên:', err);

@@ -123,7 +123,7 @@ module.exports.validateUpdate = (req, res, next) => {
         'string.max': 'Tên nhà cung cấp không được vượt quá 100 ký tự!',
         'any.required': 'Vui lòng nhập tên nhà cung cấp!'
       }),
-    ngay: Joi.any().optional(),
+    ngay: Joi.any().strip(),
     details: detailsArraySchema.allow(null).optional()
   }).unknown(true);
 

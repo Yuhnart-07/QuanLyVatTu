@@ -15,56 +15,37 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    ;WITH DDH_Proj AS (
-        SELECT MasoDDH, NGAY, NhaCC, MANV
-        FROM dbo.DatHang WITH (INDEX = PK_DatHang)
-    ),
-    NV_Proj AS (
-        SELECT MANV, HO, TEN
-        FROM dbo.Nhanvien WITH (INDEX = PK_Nhanvien)
-    ),
-    CTDDH_Proj AS (
-        SELECT MasoDDH, MAVT, SOLUONG, DONGIA
-        FROM dbo.CTDDH WITH (INDEX = PK_CTDDH)
-    ),
-    DatAgg AS (
-        SELECT
-            MasoDDH,
-            ISNULL(SUM(SOLUONG), 0) AS TongSoLuongDat,
-            ISNULL(SUM(SOLUONG * DONGIA), 0) AS TongTien,
-            COUNT(1) AS SoMatHang
-        FROM CTDDH_Proj
-        GROUP BY MasoDDH
-    ),
-    PN_Filtered AS (
+    ;WITH PN AS (
         SELECT MAPN, MasoDDH
         FROM dbo.PhieuNhap WITH (INDEX = IX_PhieuNhap_MasoDDH)
         WHERE MasoDDH IS NOT NULL
     ),
-    PN_Exists AS (
-        SELECT DISTINCT MasoDDH
-        FROM PN_Filtered
+    DaNhap AS (
+        -- Gom các lần nhập cùng vật tư trước khi kết với chi tiết đặt hàng.
+        SELECT pn.MasoDDH, ct.MAVT, SUM(ct.SOLUONG) AS TongDaNhap
+        FROM PN pn
+        INNER JOIN (
+            SELECT MAPN, MAVT, SOLUONG
+            FROM dbo.CTPN WITH (INDEX = PK_CTPN)
+        ) ct ON ct.MAPN = pn.MAPN
+        GROUP BY pn.MasoDDH, ct.MAVT
     ),
-    CTPN_Proj AS (
-        SELECT MAPN, MAVT, SOLUONG
-        FROM dbo.CTPN WITH (INDEX = PK_CTPN)
-    ),
-    DaNhapCTE AS (
-        SELECT
-            pn.MasoDDH,
-            ctpn.MAVT,
-            SUM(ctpn.SOLUONG) AS TongDaNhap
-        FROM PN_Filtered pn
-        INNER JOIN CTPN_Proj ctpn ON pn.MAPN = ctpn.MAPN
-        GROUP BY pn.MasoDDH, ctpn.MAVT
-    ),
-    ConThieuAgg AS (
+    TongHop AS (
         SELECT
             ct.MasoDDH,
-            SUM(CASE WHEN ct.SOLUONG > ISNULL(dn.TongDaNhap, 0) THEN 1 ELSE 0 END) AS SoMatHangConThieu
-        FROM CTDDH_Proj ct
-        LEFT JOIN DaNhapCTE dn ON ct.MasoDDH = dn.MasoDDH AND ct.MAVT = dn.MAVT
+            SUM(ct.SOLUONG * ct.DONGIA) AS TongTien,
+            COUNT(*) AS SoMatHang,
+            SUM(ct.SOLUONG) AS TongSoLuongDat,
+            MAX(CASE WHEN ct.SOLUONG > ISNULL(dn.TongDaNhap, 0)
+                     THEN 1 ELSE 0 END) AS ConThieu
+        FROM dbo.CTDDH ct WITH (INDEX = PK_CTDDH)
+        LEFT JOIN DaNhap dn ON dn.MasoDDH = ct.MasoDDH AND dn.MAVT = ct.MAVT
         GROUP BY ct.MasoDDH
+    ),
+    CoPhieu AS (
+        -- Phiếu chưa có chi tiết vẫn khóa sửa và xóa đơn.
+        SELECT DISTINCT MasoDDH
+        FROM PN
     )
     SELECT
         d.MasoDDH,
@@ -72,23 +53,22 @@ BEGIN
         d.NhaCC,
         d.MANV,
         RTRIM(LTRIM(CONCAT(nv.HO, ' ', nv.TEN))) AS HoTenNV,
-        ISNULL(da.TongTien, 0) AS TongTien,
-        ISNULL(da.SoMatHang, 0) AS SoMatHang,
-        ISNULL(da.TongSoLuongDat, 0) AS TongSoLuongDat,
+        ISNULL(th.TongTien, 0) AS TongTien,
+        ISNULL(th.SoMatHang, 0) AS SoMatHang,
+        ISNULL(th.TongSoLuongDat, 0) AS TongSoLuongDat,
+        CASE WHEN cp.MasoDDH IS NOT NULL THEN 1 ELSE 0 END AS DA_CO_PHIEU_NHAP,
         CASE
-            WHEN pe.MasoDDH IS NOT NULL THEN 1
-            ELSE 0
-        END AS DA_CO_PHIEU_NHAP,
-        CASE
-            WHEN pe.MasoDDH IS NULL THEN 'CHUA_NHAP'
-            WHEN ISNULL(cta.SoMatHangConThieu, 0) > 0 THEN 'NHAP_MOT_PHAN'
+            WHEN cp.MasoDDH IS NULL THEN 'CHUA_NHAP'
+            WHEN th.ConThieu = 1 THEN 'NHAP_MOT_PHAN'
             ELSE 'DA_NHAP_DU'
         END AS TRANG_THAI_NHAP
-    FROM DDH_Proj d
-    LEFT JOIN NV_Proj nv ON d.MANV = nv.MANV
-    LEFT JOIN DatAgg da ON d.MasoDDH = da.MasoDDH
-    LEFT JOIN PN_Exists pe ON d.MasoDDH = pe.MasoDDH
-    LEFT JOIN ConThieuAgg cta ON d.MasoDDH = cta.MasoDDH
+    FROM dbo.DatHang d WITH (INDEX = PK_DatHang)
+    LEFT JOIN (
+        SELECT MANV, HO, TEN
+        FROM dbo.Nhanvien WITH (INDEX = PK_Nhanvien)
+    ) nv ON nv.MANV = d.MANV
+    LEFT JOIN TongHop th ON th.MasoDDH = d.MasoDDH
+    LEFT JOIN CoPhieu cp ON cp.MasoDDH = d.MasoDDH
     ORDER BY d.NGAY DESC, d.MasoDDH DESC;
 END;
 GO

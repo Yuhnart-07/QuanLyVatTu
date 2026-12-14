@@ -111,9 +111,9 @@ function updateStatistics(list) {
   const totalStock = list.reduce((sum, item) => sum + (Number(item.Soluongton) || 0), 0);
   const outOfStock = list.filter(item => (Number(item.Soluongton) || 0) <= 0).length;
 
-  if (totalCountEl) totalCountEl.innerText = count.toString();
+  if (totalCountEl) totalCountEl.innerText = formatCurrency(count);
   if (totalStockEl) totalStockEl.innerText = formatCurrency(totalStock);
-  if (outOfStockEl) outOfStockEl.innerText = outOfStock.toString();
+  if (outOfStockEl) outOfStockEl.innerText = formatCurrency(outOfStock);
 }
 
 /**
@@ -245,10 +245,10 @@ function updatePaginationControls(start, end, total, totalPages) {
   const pageContainer = document.getElementById('pageNumbersContainer');
 
   if (pageRangeText) {
-    pageRangeText.innerText = total > 0 ? `${start} - ${end}` : '0 - 0';
+    pageRangeText.innerText = total > 0 ? `${formatCurrency(start)} - ${formatCurrency(end)}` : '0 - 0';
   }
   if (totalRecordsText) {
-    totalRecordsText.innerText = total.toString();
+    totalRecordsText.innerText = formatCurrency(total);
   }
 
   if (btnPrev) {
@@ -275,16 +275,16 @@ function updatePaginationControls(start, end, total, totalPages) {
         return `
           <button type="button" 
             class="w-7 h-7 flex items-center justify-center rounded-lg bg-[#0088ff] text-white font-semibold text-xs shadow-sm"
-            title="Trang ${p}">
-            ${p}
+            title="Trang ${formatCurrency(p)}">
+            ${formatCurrency(p)}
           </button>
         `;
       }
       return `
         <button type="button" onclick="goToPage(${p})"
           class="w-7 h-7 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium text-xs transition"
-          title="Đến trang ${p}">
-          ${p}
+          title="Đến trang ${formatCurrency(p)}">
+          ${formatCurrency(p)}
         </button>
       `;
     }).join('');
@@ -462,12 +462,10 @@ function openCreateMaterialModal() {
             Số Lượng Tồn Kho Ban Đầu
           </label>
           <input 
-            type="number" 
+            type="text" inputmode="numeric" oninput="formatGroupedInput(this, event)"
             id="inpSoluongton" 
             name="soluongton" 
             value="0" 
-            min="0" 
-            step="1"
             class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0088ff]/20 focus:border-[#0088ff] transition"
           >
           <span class="text-[11px] text-slate-400 mt-0.5 block">Số nguyên không âm.</span>
@@ -576,11 +574,10 @@ function editMaterial(mavt) {
             Số Lượng Tồn Kho Hiện Tại
           </label>
           <input 
-            type="number" 
+            type="text" inputmode="numeric" oninput="formatGroupedInput(this, event)"
             id="inpSoluongton" 
             name="soluongton" 
-            value="${item.Soluongton || 0}" 
-            min="0"
+            value="${formatCurrency(item.Soluongton)}"
             class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-emerald-600 font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0088ff]/20 focus:border-[#0088ff] transition"
           >
           <span class="text-[11px] text-slate-400 mt-0.5 block">Tồn kho biến động tự động qua các phiếu nhập và xuất kho.</span>
@@ -631,7 +628,7 @@ async function handleMaterialSubmit(e, action, mavt = null) {
 
   const tenvt = (form.tenvt ? form.tenvt.value : '').trim();
   const dvt = (form.dvt ? form.dvt.value : '').trim();
-  const soluongton = form.soluongton ? form.soluongton.value : '0';
+  const soluongton = parseGroupedNumber(form.soluongton.value);
 
   // Lớp 1: Frontend Validation
   if (!tenvt) {
@@ -651,10 +648,15 @@ async function handleMaterialSubmit(e, action, mavt = null) {
     return;
   }
 
+  if (!Number.isInteger(soluongton) || soluongton < 0) {
+    showToast('warning', 'Số lượng tồn kho phải là số nguyên không âm.');
+    return;
+  }
+
   let payload = {
     tenvt,
     dvt,
-    soluongton: parseInt(soluongton, 10) || 0
+    soluongton
   };
 
   let url = '/materials';

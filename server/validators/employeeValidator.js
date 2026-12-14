@@ -24,7 +24,7 @@ const baseFields = {
   }),
   luong: Joi.number().min(5000000).required().messages({
     'number.base': 'Lương nhân viên phải là số!',
-    'number.min': 'Lương nhân viên tối thiểu từ 5,000,000 VNĐ (BR01)!',
+    'number.min': 'Lương nhân viên tối thiểu từ 5.000.000 VNĐ (BR01)!',
     'any.required': 'Lương nhân viên là bắt buộc!'
   }),
   diachi: Joi.string().max(100).allow('', null).messages({
