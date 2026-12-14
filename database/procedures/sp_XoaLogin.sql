@@ -12,48 +12,41 @@ BEGIN
     SET NOCOUNT ON;
 
     DECLARE @SqlCmd NVARCHAR(MAX);
+    DECLARE @DbUserName NVARCHAR(128);
+    DECLARE @TranCount INT = @@TRANCOUNT;
 
     BEGIN TRY
-        -- 1. Gỡ bỏ quyền quản trị server securityadmin (nếu có)
-        IF IS_SRVROLEMEMBER('securityadmin', @LoginName) = 1
-        BEGIN
-            SET @SqlCmd = N'ALTER SERVER ROLE [securityadmin] DROP MEMBER ' + QUOTENAME(@LoginName) + N';';
-            EXEC sp_executesql @SqlCmd;
-        END
+        IF @TranCount = 0
+            BEGIN TRANSACTION;
+        ELSE
+            SAVE TRANSACTION XoaLogin;
 
-        -- 2. Tìm Database User tương ứng trong CSDL QLVT trực tiếp theo SUSER_SID 
-        DECLARE @DbUserName NVARCHAR(128);
-
+        -- 1. Tìm Database User tương ứng trong CSDL QLVT theo SID của Login
         SELECT @DbUserName = dp.name
         FROM sys.database_principals dp
-        WHERE dp.type = 'S'
-          AND dp.sid = SUSER_SID(@LoginName);
+        WHERE dp.sid = SUSER_SID(@LoginName)
+          AND dp.type = 'S';
 
-        -- 3 & 4. Thu hồi Role (qua IS_ROLEMEMBER) và xóa Database User khỏi CSDL QLVT
+        -- 2. Xóa Database User nếu có, đồng thời gỡ tư cách thành viên Database Role
         IF @DbUserName IS NOT NULL
         BEGIN
-            IF IS_ROLEMEMBER(N'Admin', @DbUserName) = 1
-            BEGIN
-                SET @SqlCmd = N'ALTER ROLE [Admin] DROP MEMBER ' + QUOTENAME(@DbUserName) + N';';
-                EXEC sp_executesql @SqlCmd;
-            END
-
-            IF IS_ROLEMEMBER(N'Nhanvien', @DbUserName) = 1
-            BEGIN
-                SET @SqlCmd = N'ALTER ROLE [Nhanvien] DROP MEMBER ' + QUOTENAME(@DbUserName) + N';';
-                EXEC sp_executesql @SqlCmd;
-            END
-
             SET @SqlCmd = N'DROP USER ' + QUOTENAME(@DbUserName) + N';';
             EXEC sp_executesql @SqlCmd;
         END
 
-        -- 5. Xóa Server Login khỏi máy chủ SQL Server
+        -- 3. Xóa Server Login cùng tư cách thành viên Server Role
         SET @SqlCmd = N'DROP LOGIN ' + QUOTENAME(@LoginName) + N';';
         EXEC sp_executesql @SqlCmd;
 
+        IF @TranCount = 0
+            COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
+        IF @TranCount = 0 AND XACT_STATE() <> 0
+            ROLLBACK TRANSACTION;
+        ELSE IF @TranCount > 0 AND XACT_STATE() = 1
+            ROLLBACK TRANSACTION XoaLogin;
+
         DECLARE @ErrorMessage NVARCHAR(4000) = ERROR_MESSAGE();
         THROW 50001, @ErrorMessage, 1;
     END CATCH

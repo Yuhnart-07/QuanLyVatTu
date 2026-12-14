@@ -58,7 +58,6 @@ BEGIN
                 NguoiThucHien_MANV,
                 NguoiThucHien_Username,
                 VaiTroNguoiThucHien,
-                NgayThucHien,
                 GhiChu
             )
             VALUES (
@@ -68,16 +67,12 @@ BEGIN
                 @AdminMANV,
                 COALESCE(@AdminUsername, SUSER_SNAME()),
                 COALESCE(@AdminRole, N'Admin'),
-                GETDATE(),
                 N'Khởi tạo tài khoản đăng nhập lần đầu'
             );
         END
 
     END TRY
     BEGIN CATCH
-        DECLARE @ErrNum INT = ERROR_NUMBER();
-        DECLARE @RawMessage NVARCHAR(4000) = ERROR_MESSAGE();
-
         IF @CreatedUser = 1
         BEGIN
             SET @SqlCmd = N'DROP USER ' + QUOTENAME(@DbUserName) + N';';
@@ -90,11 +85,11 @@ BEGIN
             EXEC sp_executesql @SqlCmd;
         END
 
-        DECLARE @ErrorMessage NVARCHAR(4000) = CASE
-            WHEN @ErrNum = 15025 THEN N'Tên đăng nhập đã tồn tại trong hệ thống. Vui lòng chọn tên đăng nhập khác.'
-            WHEN @ErrNum = 15023 THEN N'Nhân viên này đã được cấp tài khoản đăng nhập trên hệ thống.'
-            WHEN @ErrNum = 547   THEN N'Mã nhân viên không tồn tại trong hệ thống.'
-            ELSE @RawMessage
+        DECLARE @ErrorMessage NVARCHAR(4000) = CASE ERROR_NUMBER()
+            WHEN 15025 THEN N'Tên đăng nhập đã tồn tại trong hệ thống. Vui lòng chọn tên đăng nhập khác.'
+            WHEN 15023 THEN N'Nhân viên này đã được cấp tài khoản đăng nhập trên hệ thống.'
+            WHEN 547 THEN N'Mã nhân viên không tồn tại trong hệ thống.'
+            ELSE ERROR_MESSAGE()
         END;
         THROW 50001, @ErrorMessage, 1;
     END CATCH

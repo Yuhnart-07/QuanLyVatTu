@@ -5,7 +5,7 @@
 //         - Lớp 2: Validator Middleware (kiểm tra kiểu dữ liệu, bắt rỗng, độ dài mật khẩu, role).
 //         - Lớp 3: Stored Procedure sp_TaoLogin theo đúng 5 bước chuẩn (MANV làm User name, gán Role, securityadmin).
 //         - Xác thực đăng nhập ngay sau khi tạo qua sp_XacThucTaiKhoan.
-//         - Lớp 3: Stored Procedure sp_XoaLogin (chặn xóa sa, thu hồi securityadmin, xóa User và Login).
+//         - Lớp 3: sp_XoaLogin xóa User và Login cùng giao dịch, giữ nguyên quyền nếu xóa thất bại.
 //         - Service & Controller: Chặn tự xóa tài khoản đang đăng nhập.
 //         - Phân quyền: requireAdmin chặn tài khoản nhóm Nhanvien bằng HTTP 403 Forbidden.
 // ====================================================================================
@@ -106,6 +106,17 @@ async function runTests() {
     const loginsList = await adminRepository.getAllLogins();
     assert(Array.isArray(loginsList) && loginsList.length >= 2,
       `sp_Login_GetAll trả về danh sách ${loginsList.length} nhân viên`);
+    assert(loginsList.every(item =>
+      Object.keys(item).join(',') === 'MANV,HoTen,HasLogin,Username,Role'),
+      'Danh sách tài khoản trả đúng 5 trường theo hợp đồng API');
+    assert(loginsList.every((item, i) => i === 0 || item.MANV > loginsList[i - 1].MANV),
+      'Mỗi nhân viên xuất hiện một lần, theo MANV tăng dần');
+    assert(loginsList.every(item => item.HasLogin === (item.Username === null ? 0 : 1)),
+      'HasLogin là số nguyên 0 hoặc 1 theo Login nhìn thấy trong phiên');
+    const pending = loginsList.find(item => item.MANV === 9922);
+    assert(pending && pending.HoTen === 'Test Login Staff' && pending.HasLogin === 0 &&
+      pending.Username === null && pending.Role === null,
+      'Danh sách chọn vẫn có nhân viên chưa được cấp tài khoản');
 
     const adminNv1 = loginsList.find(item => item.MANV === 1);
     assert(adminNv1 && adminNv1.HasLogin === 1 && adminNv1.Username === 'NV_1' && adminNv1.Role === 'Admin',
@@ -219,6 +230,30 @@ async function runTests() {
     }
     assert(selfDeleteError && selfDeleteError.message.includes('tự xóa tài khoản đang đăng nhập'),
       'Service chặn người dùng tự xóa tài khoản của chính mình trong phiên làm việc');
+
+    // Login còn kết nối khiến DROP LOGIN thất bại sau DROP USER.
+    const active = await authService.authenticateWithPool('TEST_ADMIN_NV9921', 'Password@123');
+    try {
+      let deleteError;
+      try {
+        await adminRepository.deleteLogin(active.user.username);
+      } catch (err) {
+        deleteError = err;
+      }
+      assert(deleteError?.number === 50001, 'SP báo lỗi khi Login vẫn đang kết nối');
+
+      const restored = await pool.request().query(`
+        SELECT IS_ROLEMEMBER('Admin', dp.name) AS IsAdmin,
+               IS_SRVROLEMEMBER('securityadmin', 'TEST_ADMIN_NV9921') AS IsSecAdmin
+        FROM sys.database_principals dp
+        WHERE dp.sid = SUSER_SID('TEST_ADMIN_NV9921') AND dp.name = '9921'
+      `);
+      const member = restored.recordset[0];
+      assert(member?.IsAdmin === 1 && member.IsSecAdmin === 1,
+        'Rollback giữ nguyên ánh xạ User, quyền Admin và securityadmin');
+    } finally {
+      await active.pool.close();
+    }
 
     // 5.3: Xóa thành công tài khoản kiểm thử TEST_ADMIN_NV9921
     await adminService.deleteLogin('TEST_ADMIN_NV9921', { username: 'NV_1' });

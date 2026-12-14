@@ -48,7 +48,7 @@ async function withMasterPool(work) {
 /**
  * Lấy danh sách toàn bộ nhân viên kèm trạng thái tài khoản Login trên SQL Server
  * Gọi Stored Procedure: sp_Login_GetAll
- * @returns {Promise<Array>} Danh sách bản ghi { MANV, HO, TEN, HoTen, HasLogin, Username, Role }
+ * @returns {Promise<Array<{MANV: number, HoTen: string|null, HasLogin: 0|1, Username: string|null, Role: string|null}>>}
  */
 exports.getAllLogins = async () => {
   const pool = await getPool();
