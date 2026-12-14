@@ -134,16 +134,8 @@
                 const initials = (emp.TEN ? emp.TEN[0] : 'NV').toUpperCase();
                 const fullName = `${emp.HO || ''} ${emp.TEN || ''}`.trim();
 
-                let lockTitle = emp.LY_DO_KHOA_XOA;
-                if (!lockTitle && emp.DA_LAP_PHIEU) {
-                  const reasons = [];
-                  if (emp.CO_DATHANG) reasons.push('đơn đặt hàng');
-                  if (emp.CO_PHIEUNHAP) reasons.push('phiếu nhập');
-                  if (emp.CO_PHIEUXUAT) reasons.push('phiếu xuất');
-                  lockTitle = reasons.length > 0 
-                    ? `Không thể xóa do đã lập ${reasons.join(', ')}`
-                    : 'Không thể xóa nhân viên do đã lập chứng từ';
-                }
+                const lockTitle = emp.LY_DO_KHOA_XOA ||
+                  (emp.DA_LAP_PHIEU ? 'Không thể xóa nhân viên do đã lập chứng từ' : '');
               %>
               <tr class="hover:bg-slate-50/80 transition" 
                   data-manv="<%= emp.MANV %>" 
@@ -154,10 +146,7 @@
                   data-luong="<%= emp.LUONG || 0 %>" 
                   data-ghichu="<%= emp.GHICHU || '' %>"
                   data-da-lap-phieu="<%= emp.DA_LAP_PHIEU ? 1 : 0 %>"
-                  data-ly-do-khoa-xoa="<%= lockTitle || '' %>"
-                  data-co-dathang="<%= emp.CO_DATHANG ? 1 : 0 %>"
-                  data-co-phieunhap="<%= emp.CO_PHIEUNHAP ? 1 : 0 %>"
-                  data-co-phieuxuat="<%= emp.CO_PHIEUXUAT ? 1 : 0 %>">
+                  data-ly-do-khoa-xoa="<%= lockTitle %>">
                 
                 <!-- Mã NV -->
                 <td class="sapo-cell-code font-bold text-slate-900">

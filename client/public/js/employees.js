@@ -51,9 +51,6 @@ function initEmployeeDataFromDOM() {
     currentEmployees = [];
     rows.forEach(row => {
       const daLapPhieu = parseInt(row.getAttribute('data-da-lap-phieu'), 10) === 1;
-      const coDatHang = parseInt(row.getAttribute('data-co-dathang'), 10) === 1;
-      const coPhieuNhap = parseInt(row.getAttribute('data-co-phieunhap'), 10) === 1;
-      const coPhieuXuat = parseInt(row.getAttribute('data-co-phieuxuat'), 10) === 1;
       const lyDo = row.getAttribute('data-ly-do-khoa-xoa') || '';
       currentEmployees.push({
         MANV: parseInt(row.getAttribute('data-manv'), 10),
@@ -64,9 +61,6 @@ function initEmployeeDataFromDOM() {
         LUONG: parseFloat(row.getAttribute('data-luong')) || 0,
         GHICHU: row.getAttribute('data-ghichu') || '',
         DA_LAP_PHIEU: daLapPhieu,
-        CO_DATHANG: coDatHang,
-        CO_PHIEUNHAP: coPhieuNhap,
-        CO_PHIEUXUAT: coPhieuXuat,
         LY_DO_KHOA_XOA: lyDo
       });
     });
@@ -79,17 +73,8 @@ function initEmployeeDataFromDOM() {
  * Trả về thông báo lý do chi tiết khi nhân viên bị khóa xóa theo BR11
  */
 function getEmployeeLockReason(emp) {
-  if (emp.LY_DO_KHOA_XOA) {
-    return emp.LY_DO_KHOA_XOA;
-  }
-  const reasons = [];
-  if (emp.CO_DATHANG) reasons.push('đơn đặt hàng');
-  if (emp.CO_PHIEUNHAP) reasons.push('phiếu nhập');
-  if (emp.CO_PHIEUXUAT) reasons.push('phiếu xuất');
-  if (reasons.length > 0) {
-    return `Không thể xóa do đã lập ${reasons.join(', ')}`;
-  }
-  return 'Không thể xóa nhân viên do đã lập chứng từ';
+  return emp.LY_DO_KHOA_XOA ||
+    (emp.DA_LAP_PHIEU ? 'Không thể xóa nhân viên do đã lập chứng từ' : '');
 }
 
 /**
@@ -179,10 +164,7 @@ function renderPaginatedTable() {
           data-luong="${emp.LUONG || 0}" 
           data-ghichu="${escapeHtml(emp.GHICHU || '')}"
           data-da-lap-phieu="${emp.DA_LAP_PHIEU ? 1 : 0}"
-          data-ly-do-khoa-xoa="${escapeHtml(lockTitle)}"
-          data-co-dathang="${emp.CO_DATHANG ? 1 : 0}"
-          data-co-phieunhap="${emp.CO_PHIEUNHAP ? 1 : 0}"
-          data-co-phieuxuat="${emp.CO_PHIEUXUAT ? 1 : 0}">
+          data-ly-do-khoa-xoa="${escapeHtml(lockTitle)}">
         
         <!-- Mã NV -->
         <td class="sapo-cell-code font-bold text-slate-900">

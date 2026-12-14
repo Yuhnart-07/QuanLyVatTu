@@ -31,10 +31,6 @@ BEGIN
             THEN 1 
             ELSE 0 
         END AS DA_LAP_PHIEU,
-        -- Cờ hiệu chi tiết từng loại chứng từ
-        CASE WHEN dh.MANV IS NOT NULL THEN 1 ELSE 0 END AS CO_DATHANG,
-        CASE WHEN pn.MANV IS NOT NULL THEN 1 ELSE 0 END AS CO_PHIEUNHAP,
-        CASE WHEN px.MANV IS NOT NULL THEN 1 ELSE 0 END AS CO_PHIEUXUAT,
         -- Lý do khóa xóa chi tiết hiển thị tooltip 
         CASE 
             WHEN dh.MANV IS NULL AND pn.MANV IS NULL AND px.MANV IS NULL
