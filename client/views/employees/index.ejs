@@ -134,8 +134,7 @@
                 const initials = (emp.TEN ? emp.TEN[0] : 'NV').toUpperCase();
                 const fullName = `${emp.HO || ''} ${emp.TEN || ''}`.trim();
 
-                const lockTitle = emp.LY_DO_KHOA_XOA ||
-                  (emp.DA_LAP_PHIEU ? 'Không thể xóa nhân viên do đã lập chứng từ' : '');
+                const lockTitle = emp.LY_DO_KHOA_XOA || '';
               %>
               <tr class="hover:bg-slate-50/80 transition" 
                   data-manv="<%= emp.MANV %>" 
@@ -145,7 +144,6 @@
                   data-ngaysinh="<%= emp.NGAYSINH ? new Date(emp.NGAYSINH).toISOString().split('T')[0] : '' %>" 
                   data-luong="<%= emp.LUONG || 0 %>" 
                   data-ghichu="<%= emp.GHICHU || '' %>"
-                  data-da-lap-phieu="<%= emp.DA_LAP_PHIEU ? 1 : 0 %>"
                   data-ly-do-khoa-xoa="<%= lockTitle %>">
                 
                 <!-- Mã NV -->
@@ -196,7 +194,7 @@
                     >
                       <i class="fa-regular fa-pen-to-square text-sm"></i>
                     </button>
-                    <% if (emp.DA_LAP_PHIEU) { %>
+                    <% if (lockTitle) { %>
                       <span 
                         class="sapo-btn-icon locked cursor-not-allowed inline-flex items-center justify-center text-slate-400 select-none" 
                         title="<%= lockTitle %>"

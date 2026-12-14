@@ -50,7 +50,6 @@ function initEmployeeDataFromDOM() {
     const rows = document.querySelectorAll('#employeeTableBody tr[data-manv]');
     currentEmployees = [];
     rows.forEach(row => {
-      const daLapPhieu = parseInt(row.getAttribute('data-da-lap-phieu'), 10) === 1;
       const lyDo = row.getAttribute('data-ly-do-khoa-xoa') || '';
       currentEmployees.push({
         MANV: parseInt(row.getAttribute('data-manv'), 10),
@@ -60,21 +59,12 @@ function initEmployeeDataFromDOM() {
         NGAYSINH: row.getAttribute('data-ngaysinh') || '',
         LUONG: parseFloat(row.getAttribute('data-luong')) || 0,
         GHICHU: row.getAttribute('data-ghichu') || '',
-        DA_LAP_PHIEU: daLapPhieu,
         LY_DO_KHOA_XOA: lyDo
       });
     });
   }
 
   filteredEmployees = [...currentEmployees];
-}
-
-/**
- * Trả về thông báo lý do chi tiết khi nhân viên bị khóa xóa theo BR11
- */
-function getEmployeeLockReason(emp) {
-  return emp.LY_DO_KHOA_XOA ||
-    (emp.DA_LAP_PHIEU ? 'Không thể xóa nhân viên do đã lập chứng từ' : '');
 }
 
 /**
@@ -152,7 +142,7 @@ function renderPaginatedTable() {
     const formattedDate = formatDate(emp.NGAYSINH);
     const fullName = `${emp.HO || ''} ${emp.TEN || ''}`.trim();
     const initials = (emp.TEN ? emp.TEN[0] : 'NV').toUpperCase();
-    const lockTitle = getEmployeeLockReason(emp);
+    const lockTitle = emp.LY_DO_KHOA_XOA || '';
 
     return `
       <tr class="hover:bg-slate-50/80 transition" 
@@ -163,7 +153,6 @@ function renderPaginatedTable() {
           data-ngaysinh="${emp.NGAYSINH ? emp.NGAYSINH.split('T')[0] : ''}" 
           data-luong="${emp.LUONG || 0}" 
           data-ghichu="${escapeHtml(emp.GHICHU || '')}"
-          data-da-lap-phieu="${emp.DA_LAP_PHIEU ? 1 : 0}"
           data-ly-do-khoa-xoa="${escapeHtml(lockTitle)}">
         
         <!-- Mã NV -->
@@ -209,7 +198,7 @@ function renderPaginatedTable() {
             <button onclick="editEmployee(${emp.MANV})" class="sapo-btn-icon" title="Chỉnh sửa hồ sơ">
               <i class="fa-regular fa-pen-to-square text-sm"></i>
             </button>
-            ${emp.DA_LAP_PHIEU ? `
+            ${lockTitle ? `
               <span class="sapo-btn-icon locked cursor-not-allowed inline-flex items-center justify-center text-slate-400 select-none" title="${escapeHtml(lockTitle)}">
                 <i class="fa-solid fa-lock text-xs"></i>
               </span>

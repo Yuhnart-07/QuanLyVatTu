@@ -25,12 +25,6 @@ BEGIN
         nv.NGAYSINH, 
         nv.LUONG, 
         nv.GHICHU,
-        --  1 nếu nhân viên đã lập Đơn đặt hàng, Phiếu nhập hoặc Phiếu xuất; 0 nếu chưa
-        CASE 
-            WHEN dh.MANV IS NOT NULL OR pn.MANV IS NOT NULL OR px.MANV IS NOT NULL
-            THEN 1 
-            ELSE 0 
-        END AS DA_LAP_PHIEU,
         -- Lý do khóa xóa chi tiết hiển thị tooltip 
         CASE 
             WHEN dh.MANV IS NULL AND pn.MANV IS NULL AND px.MANV IS NULL
