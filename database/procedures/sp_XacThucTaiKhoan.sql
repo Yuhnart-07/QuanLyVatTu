@@ -11,10 +11,10 @@ BEGIN
     SET NOCOUNT ON;
 
     -- 1. Lấy chính xác Login Name và SID đang mở kết nối hiện tại
-    DECLARE @Username NVARCHAR(128) = SUSER_SNAME();
-    DECLARE @LoginSid VARBINARY(85) = SUSER_SID(@Username);
+    DECLARE @LoginName NVARCHAR(128) = SUSER_SNAME();
+    DECLARE @LoginSid VARBINARY(85) = SUSER_SID();
 
-    -- 2. Chọn/chiếu trước Database User tương ứng theo SID 
+    -- 2. Tìm Database User theo SID
     DECLARE @DbUserName NVARCHAR(128);
 
     SELECT @DbUserName = dp.name
@@ -31,7 +31,7 @@ BEGIN
     IF @MANV IS NULL
         THROW 50001, N'Không thể xác định mã nhân viên từ định danh bảo mật.', 1;
 
-    -- 4. Khử phép kết: Kiểm tra tồn tại và lấy luôn Họ tên nhân viên trong 1 lần đọc theo PK_Nhanvien
+    -- 4. Kiểm tra nhân viên và lấy họ tên
     DECLARE @HoTen NVARCHAR(60);
 
     SELECT @HoTen = RTRIM(HO) + N' ' + RTRIM(TEN)
@@ -41,7 +41,7 @@ BEGIN
     IF @@ROWCOUNT = 0
         THROW 50001, N'Không tìm thấy nhân viên tương ứng với tài khoản này.', 1;
 
-    -- 5. Xác định Role trực tiếp qua IS_ROLEMEMBER (bỏ subquery lồng 3 cấp, ưu tiên Admin > Nhanvien)
+    -- 5. Xác định nhóm quyền
     DECLARE @Role NVARCHAR(20) = CASE
         WHEN IS_ROLEMEMBER(N'Admin', @DbUserName) = 1 THEN N'Admin'
         WHEN IS_ROLEMEMBER(N'Nhanvien', @DbUserName) = 1 THEN N'Nhanvien'
@@ -50,23 +50,20 @@ BEGIN
     IF @Role IS NULL
         THROW 50001, N'Tài khoản chưa được phân quyền trong hệ thống.', 1;
 
-    -- 6. Kiểm tra cờ MustChangePassword từ Hộp Đen (dùng Index IX_NhatKyMatKhau_Username_ID)
+    -- 6. Kiểm tra bắt buộc đổi mật khẩu
     DECLARE @MustChangePassword BIT = 0;
 
-    IF OBJECT_ID('dbo.NhatKyMatKhau', 'U') IS NOT NULL
-    BEGIN
-        SELECT TOP (1) @MustChangePassword =
-            CASE WHEN LoaiThaoTac = N'ADMIN_RESET' THEN 1 ELSE 0 END
-        FROM dbo.NhatKyMatKhau WITH (INDEX = IX_NhatKyMatKhau_Username_ID)
-        WHERE Username = @Username
-        ORDER BY ID DESC;
-    END
+    SELECT TOP (1) @MustChangePassword =
+        CASE WHEN LoaiThaoTac = N'ADMIN_RESET' THEN 1 ELSE 0 END
+    FROM dbo.NhatKyMatKhau WITH (INDEX = IX_NhatKyMatKhau_Username_ID)
+    WHERE Username = @LoginName
+    ORDER BY ID DESC;
 
     -- 7. Trả về trực tiếp từ các biến đã tổng hợp 
     SELECT
         @MANV               AS manv,
         @HoTen              AS hoTen,
-        @Username           AS username,
+        @LoginName          AS username,
         @Role               AS role,
         @MustChangePassword AS mustChangePassword;
 END;
