@@ -746,4 +746,12 @@ body {
     break-inside: avoid;
     page-break-inside: avoid;
   }
+
+  /* ====================================================================================
+     8. ẨN NHỮNG DÒNG KHÔNG CẦN THIẾT TRONG BÁO CÁO PDF
+     ==================================================================================== */
+
+  .pdf-hide {
+    display: none !important;
+  }
 }
