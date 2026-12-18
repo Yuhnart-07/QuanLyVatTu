@@ -38,19 +38,8 @@ exports.showLogins = async (req, res, next) => {
 exports.createLogin = async (req, res, next) => {
   try {
     const { manv, username, password, role } = req.body;
-    const adminManv = req.user?.manv;
-    const adminUsername = req.user?.username;
-    const adminRole = req.user?.role;
 
-    await adminService.createLogin({ 
-      manv, 
-      username, 
-      password, 
-      role,
-      adminManv,
-      adminUsername,
-      adminRole
-    });
+    await adminService.createLogin({ manv, username, password, role });
     res.status(201).json({
       success: true,
       message: 'Tạo tài khoản đăng nhập thành công.'

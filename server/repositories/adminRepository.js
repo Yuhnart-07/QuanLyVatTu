@@ -48,7 +48,7 @@ async function withMasterPool(work) {
 /**
  * Lấy danh sách toàn bộ nhân viên kèm trạng thái tài khoản Login trên SQL Server
  * Gọi Stored Procedure: sp_Login_GetAll
- * @returns {Promise<Array<{MANV: number, HoTen: string|null, HasLogin: 0|1, Username: string|null, Role: string|null}>>}
+ * @returns {Promise<Array<{MANV: number, HoTen: string|null, Username: string|null, Role: string|null}>>}
  */
 exports.getAllLogins = async () => {
   const pool = await getPool();
@@ -62,16 +62,13 @@ exports.getAllLogins = async () => {
  * @param {Object} param0 { manv, username, password, role }
  * @returns {Promise<boolean>}
  */
-exports.createLogin = async ({ manv, username, password, role, adminManv, adminUsername, adminRole }) => {
+exports.createLogin = async ({ manv, username, password, role }) => {
   const pool = await getPool();
   await pool.request()
     .input('MANV', sql.Int, manv)
     .input('LoginName', sql.NVarChar(50), username)
     .input('Password', sql.NVarChar(100), password)
     .input('Role', sql.NVarChar(20), role)
-    .input('AdminMANV', sql.Int, adminManv || null)
-    .input('AdminUsername', sql.NVarChar(50), adminUsername || null)
-    .input('AdminRole', sql.NVarChar(20), adminRole || 'Admin')
     .execute('sp_TaoLogin');
   return true;
 };

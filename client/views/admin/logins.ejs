@@ -63,12 +63,12 @@
                 <% logins.forEach(nv => { %>
                   <option 
                     value="<%= nv.MANV %>"
-                    data-has-login="<%= nv.HasLogin %>"
+                    data-has-login="<%= nv.Username !== null ? '1' : '0' %>"
                     data-username="<%= nv.Username || '' %>"
                     data-role="<%= nv.Role || '' %>"
                     data-hoten="<%= nv.HoTen %>"
                   >
-                    <%= nv.HoTen %> (Mã NV: <%= nv.MANV %>) &bull; <%= nv.HasLogin ? 'Đã có tài khoản' : 'Chưa có tài khoản' %>
+                    <%= nv.HoTen %> (Mã NV: <%= nv.MANV %>) &bull; <%= nv.Username !== null ? 'Đã có tài khoản' : 'Chưa có tài khoản' %>
                   </option>
                 <% }) %>
               <% } %>
@@ -109,8 +109,8 @@
                       <span class="font-medium text-slate-800 truncate pr-2">
                         <%= nv.HoTen %> <span class="text-slate-400 font-normal">(Mã NV: <%= nv.MANV %>)</span>
                       </span>
-                      <span class="shrink-0 text-[10.5px] font-semibold px-2 py-0.5 rounded-full <%= nv.HasLogin ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200' %>">
-                        <%= nv.HasLogin ? 'Đã có tài khoản' : 'Chưa có tài khoản' %>
+                      <span class="shrink-0 text-[10.5px] font-semibold px-2 py-0.5 rounded-full <%= nv.Username !== null ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200' %>">
+                        <%= nv.Username !== null ? 'Đã có tài khoản' : 'Chưa có tài khoản' %>
                       </span>
                     </div>
                   <% }) %>

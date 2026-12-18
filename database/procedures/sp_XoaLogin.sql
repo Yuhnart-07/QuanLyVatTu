@@ -12,14 +12,10 @@ BEGIN
     SET NOCOUNT ON;
 
     DECLARE @SqlCmd NVARCHAR(MAX);
-    DECLARE @DbUserName NVARCHAR(128);
-    DECLARE @TranCount INT = @@TRANCOUNT;
+    DECLARE @DbUserName SYSNAME;
 
     BEGIN TRY
-        IF @TranCount = 0
-            BEGIN TRANSACTION;
-        ELSE
-            SAVE TRANSACTION XoaLogin;
+        BEGIN TRANSACTION;
 
         -- 1. Tìm Database User tương ứng trong CSDL QLVT theo SID của Login
         SELECT @DbUserName = dp.name
@@ -27,27 +23,24 @@ BEGIN
         WHERE dp.sid = SUSER_SID(@LoginName)
           AND dp.type = 'S';
 
-        -- 2. Xóa Database User nếu có, đồng thời gỡ tư cách thành viên Database Role
-        IF @DbUserName IS NOT NULL
-        BEGIN
-            SET @SqlCmd = N'DROP USER ' + QUOTENAME(@DbUserName) + N';';
-            EXEC sp_executesql @SqlCmd;
-        END
+        IF @DbUserName IS NULL
+            THROW 50001, N'Không tìm thấy User tương ứng trong CSDL QLVT.', 1;
+
+        -- 2. Xóa Database User cùng tư cách thành viên Database Role
+        SET @SqlCmd = N'DROP USER ' + QUOTENAME(@DbUserName) + N';';
+        EXEC sp_executesql @SqlCmd;
 
         -- 3. Xóa Server Login cùng tư cách thành viên Server Role
         SET @SqlCmd = N'DROP LOGIN ' + QUOTENAME(@LoginName) + N';';
         EXEC sp_executesql @SqlCmd;
 
-        IF @TranCount = 0
-            COMMIT TRANSACTION;
+        COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
-        IF @TranCount = 0 AND XACT_STATE() <> 0
+        IF XACT_STATE() <> 0
             ROLLBACK TRANSACTION;
-        ELSE IF @TranCount > 0 AND XACT_STATE() = 1
-            ROLLBACK TRANSACTION XoaLogin;
 
-        DECLARE @ErrorMessage NVARCHAR(4000) = ERROR_MESSAGE();
+        DECLARE @ErrorMessage NVARCHAR(2048) = ERROR_MESSAGE();
         THROW 50001, @ErrorMessage, 1;
     END CATCH
 END;

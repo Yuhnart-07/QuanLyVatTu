@@ -425,11 +425,11 @@ async function reloadLoginsData(keepSelectedManv = null) {
         allLoginsData.forEach(nv => {
           const opt = document.createElement('option');
           opt.value = nv.MANV;
-          opt.setAttribute('data-has-login', nv.HasLogin ? '1' : '0');
+          opt.setAttribute('data-has-login', nv.Username !== null ? '1' : '0');
           opt.setAttribute('data-username', nv.Username || '');
           opt.setAttribute('data-role', nv.Role || '');
           opt.setAttribute('data-hoten', nv.HoTen);
-          opt.textContent = `${nv.HoTen} (Mã NV: ${nv.MANV}) • ${nv.HasLogin ? 'Đã có tài khoản' : 'Chưa có tài khoản'}`;
+          opt.textContent = `${nv.HoTen} (Mã NV: ${nv.MANV}) • ${nv.Username !== null ? 'Đã có tài khoản' : 'Chưa có tài khoản'}`;
           employeeSelect.appendChild(opt);
         });
 
@@ -474,8 +474,8 @@ function renderActiveLoginsTable() {
 
   const isAdmin = window.IS_ADMIN === true;
 
-  // Lọc chỉ lấy những nhân viên ĐÃ CÓ Login (HasLogin == 1)
-  let activeLogins = allLoginsData.filter(item => item.HasLogin === 1);
+  // Lọc chỉ lấy những nhân viên ĐÃ CÓ Login
+  let activeLogins = allLoginsData.filter(item => item.Username !== null);
 
   // Nếu người dùng có nhập từ khóa tìm kiếm
   if (activeSearchQuery) {
@@ -600,7 +600,7 @@ function updateActiveCountBadge() {
   const badge = document.getElementById('activeCountBadge');
   if (!badge) return;
 
-  const activeCount = allLoginsData.filter(item => item.HasLogin === 1).length;
+  const activeCount = allLoginsData.filter(item => item.Username !== null).length;
   badge.textContent = `${formatCurrency(activeCount)} tài khoản hoạt động`;
 }
 
@@ -716,8 +716,8 @@ function renderCustomSelectOptions() {
       <span class="font-medium text-slate-800 truncate pr-2">
         ${nv.HoTen} <span class="text-slate-400 font-normal">(Mã NV: ${nv.MANV})</span>
       </span>
-      <span class="shrink-0 text-[10.5px] font-semibold px-2 py-0.5 rounded-full ${nv.HasLogin ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'}">
-        ${nv.HasLogin ? 'Đã có tài khoản' : 'Chưa có tài khoản'}
+      <span class="shrink-0 text-[10.5px] font-semibold px-2 py-0.5 rounded-full ${nv.Username !== null ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500 border border-slate-200'}">
+        ${nv.Username !== null ? 'Đã có tài khoản' : 'Chưa có tài khoản'}
       </span>
     </div>
   `).join('');
