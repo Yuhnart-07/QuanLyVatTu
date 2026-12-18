@@ -441,12 +441,22 @@ function printReport() {
     printTitleEl.textContent = currentReportState.title || document.getElementById('reportTitle')?.innerText || 'BÁO CÁO HỆ THỐNG';
   }
   if (printMetaEl) {
-    if (currentReportState.year) {
-      printMetaEl.textContent = `Kỳ báo cáo: Năm ${currentReportState.year}  |  Thời điểm xuất: ${now.toLocaleString('vi-VN')}`;
-    } else if (currentReportState.fromDate && currentReportState.toDate) {
-      printMetaEl.textContent = `Kỳ báo cáo: từ ngày ${currentReportState.fromDate} đến ngày ${currentReportState.toDate}`;
+    if (
+      currentReportState.type === 'detail-in-out' ||
+      currentReportState.type === 'summary-in-out'
+    ) {
+      printMetaEl.classList.add('hidden');
+      printMetaEl.textContent = '';
     } else {
-      printMetaEl.textContent = `Kỳ báo cáo: Tính đến ngày ${now.toLocaleDateString('vi-VN')} (${now.toLocaleTimeString('vi-VN')})`;
+      printMetaEl.classList.remove('hidden');
+
+      if (currentReportState.year) {
+        printMetaEl.textContent = `Kỳ báo cáo: Năm ${currentReportState.year}  |  Thời điểm xuất: ${now.toLocaleString('vi-VN')}`;
+      } else if (currentReportState.fromDate && currentReportState.toDate) {
+        printMetaEl.textContent = `Kỳ báo cáo: từ ngày ${currentReportState.fromDate} đến ngày ${currentReportState.toDate}`;
+      } else {
+        printMetaEl.textContent = `Kỳ báo cáo: Tính đến ngày ${now.toLocaleDateString('vi-VN')} (${now.toLocaleTimeString('vi-VN')})`;
+      }
     }
   }
   const day = String(now.getDate()).padStart(2, '0');
@@ -646,14 +656,23 @@ function renderDetailInOutReport(data, fromDate, toDate) {
   const toLabel = reportFormatDate(toDate);
 
   if (!data.length) {
-    contentEl.innerHTML = `<div class="p-8 text-center text-slate-500 border rounded-lg">Không có giao dịch nhập hoặc xuất từ ${fromLabel} đến ${toLabel}.</div>`;
+    contentEl.innerHTML = `
+      <div class="p-8 text-center text-slate-500 border rounded-lg">
+        Không có giao dịch nhập hoặc xuất từ ${fromLabel} đến ${toLabel}.
+      </div>`;
     return;
   }
 
+  // Nhóm dữ liệu theo tháng và năm
   const groups = new Map();
+
   data.forEach(row => {
     const key = `${row.Nam}-${String(row.Thang).padStart(2, '0')}`;
-    if (!groups.has(key)) groups.set(key, []);
+
+    if (!groups.has(key)) {
+      groups.set(key, []);
+    }
+
     groups.get(key).push(row);
   });
 
@@ -661,52 +680,199 @@ function renderDetailInOutReport(data, fromDate, toDate) {
   let grandExport = 0;
   let sectionHtml = '';
 
+  // Tạo bảng chi tiết cho từng tháng
   for (const [monthKey, rows] of groups.entries()) {
     let monthImport = 0;
     let monthExport = 0;
+
+    let voucherNumber = 0;
+    let previousVoucherKey = null;
+
     const detailRows = rows.map((r, index) => {
       const amount = Number(r.TriGia) || 0;
-      const isImport = String(r.LoaiGiaoDich || '').toUpperCase().includes('NHẬP');
-      if (isImport) monthImport += amount; else monthExport += amount;
 
-      return `<tr class="border-b border-slate-100 hover:bg-slate-50 text-xs">
-        <td class="p-2 text-center text-slate-400">${index + 1}</td>
-        <td class="p-2 text-center">${reportEscapeHtml(reportFormatDate(r.Ngay))}</td>
-        <td class="p-2 font-semibold ${isImport ? 'text-emerald-700' : 'text-amber-700'}">${reportEscapeHtml(r.LoaiGiaoDich)}</td>
-        <td class="p-2 font-mono">${reportEscapeHtml(r.MaPhieu)}</td>
-        <td class="p-2 font-mono">${reportEscapeHtml(r.MaVatTu)}</td>
-        <td class="p-2">${reportEscapeHtml(r.TenVatTu)}</td>
-        <td class="p-2 text-center">${reportEscapeHtml(r.DVT || '-')}</td>
-        <td class="p-2 text-right font-mono">${(Number(r.SoLuong) || 0).toLocaleString('vi-VN')}</td>
-        <td class="p-2 text-right font-mono">${reportMoney(r.DonGia)}</td>
-        <td class="p-2 text-right font-mono font-semibold">${reportMoney(amount)}</td>
-      </tr>`;
+      const isImport = String(r.LoaiGiaoDich || '')
+        .toUpperCase()
+        .includes('NHẬP');
+
+      // Tính tổng trị giá nhập / xuất
+      if (isImport) {
+        monthImport += amount;
+      } else {
+        monthExport += amount;
+      }
+
+      // Xác định các vật tư thuộc cùng một phiếu
+      const voucherKey = [
+        r.LoaiGiaoDich,
+        r.Ngay,
+        r.MaPhieu
+      ].join('|');
+
+      // Chỉ hiển thị thông tin phiếu ở dòng đầu tiên
+      const isFirstRow = voucherKey !== previousVoucherKey;
+
+      if (isFirstRow) {
+        voucherNumber++;
+      }
+
+      previousVoucherKey = voucherKey;
+
+      return `
+        <tr class="border-b border-slate-100 hover:bg-slate-50 text-xs">
+
+          <td class="p-2 text-center text-slate-400">
+            ${isFirstRow ? voucherNumber : ''}
+          </td>
+
+          <td class="p-2 text-center">
+            ${isFirstRow
+              ? reportEscapeHtml(reportFormatDate(r.Ngay))
+              : ''}
+          </td>
+
+          <td class="p-2 font-semibold ${
+            isImport ? 'text-emerald-700' : 'text-amber-700'
+          }">
+            ${isFirstRow
+              ? reportEscapeHtml(r.LoaiGiaoDich)
+              : ''}
+          </td>
+
+          <td class="p-2 font-mono">
+            ${isFirstRow
+              ? reportEscapeHtml(r.MaPhieu)
+              : ''}
+          </td>
+
+          <td class="p-2 font-mono">
+            ${reportEscapeHtml(r.MaVatTu)}
+          </td>
+
+          <td class="p-2">
+            ${reportEscapeHtml(r.TenVatTu)}
+          </td>
+
+          <td class="p-2 text-center">
+            ${reportEscapeHtml(r.DVT || '-')}
+          </td>
+
+          <td class="p-2 text-right font-mono">
+            ${(Number(r.SoLuong) || 0).toLocaleString('vi-VN')}
+          </td>
+
+          <td class="p-2 text-right font-mono">
+            ${reportMoney(r.DonGia)}
+          </td>
+
+          <td class="p-2 text-right font-mono font-semibold">
+            ${reportMoney(amount)}
+          </td>
+
+        </tr>`;
     }).join('');
 
+    // Cộng tổng trị giá toàn bộ khoảng thời gian
     grandImport += monthImport;
     grandExport += monthExport;
+
     const [year, month] = monthKey.split('-');
-    sectionHtml += `<section class="mb-6">
-      <div class="flex flex-wrap justify-between gap-2 mb-2">
-        <h4 class="font-bold text-sm text-slate-800">THÁNG ${Number(month)}/${year}</h4>
-        <div class="text-xs flex gap-4"><span class="text-emerald-700">Nhập: <b>${reportMoney(monthImport)} VNĐ</b></span><span class="text-amber-700">Xuất: <b>${reportMoney(monthExport)} VNĐ</b></span></div>
-      </div>
-      <table class="w-full min-w-[900px] text-left border-collapse border border-slate-200">
-        <thead class="bg-slate-100 text-slate-700 uppercase text-[10px]"><tr>
-          <th class="p-2 text-center">#</th><th class="p-2 text-center">Ngày</th><th class="p-2">Loại</th><th class="p-2">Mã phiếu</th><th class="p-2">Mã VT</th><th class="p-2">Tên vật tư</th><th class="p-2 text-center">ĐVT</th><th class="p-2 text-right">Số lượng</th><th class="p-2 text-right">Đơn giá</th><th class="p-2 text-right">Trị giá</th>
-        </tr></thead><tbody>${detailRows}</tbody>
-      </table>
-    </section>`;
+
+    // Tạo khu vực báo cáo của từng tháng
+    sectionHtml += `
+      <section class="mb-6">
+
+        <!-- Tiêu đề tháng -->
+        <div class="mb-2">
+          <h4 class="font-bold text-sm text-slate-800">
+            THÁNG ${Number(month)}/${year}
+          </h4>
+        </div>
+
+        <!-- Bảng chi tiết nhập xuất -->
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[900px] text-left border-collapse border border-slate-200">
+
+            <thead class="bg-slate-100 text-slate-700 uppercase text-[10px]">
+              <tr>
+                <th class="p-2 text-center">#</th>
+                <th class="p-2 text-center">Ngày</th>
+                <th class="p-2">Loại</th>
+                <th class="p-2">Mã phiếu</th>
+                <th class="p-2">Mã VT</th>
+                <th class="p-2">Tên vật tư</th>
+                <th class="p-2 text-center">ĐVT</th>
+                <th class="p-2 text-right">Số lượng</th>
+                <th class="p-2 text-right">Đơn giá</th>
+                <th class="p-2 text-right">Trị giá</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              ${detailRows}
+            </tbody>
+
+          </table>
+        </div>
+
+        <!-- Tổng trị giá nhập / xuất của tháng -->
+        <div class="flex flex-wrap justify-end gap-5 mt-3 p-3 bg-slate-50 rounded-lg border border-slate-200 text-sm">
+
+          <span class="text-emerald-700">
+            Tổng nhập:
+            <b>${reportMoney(monthImport)} VNĐ</b>
+          </span>
+
+          <span class="text-amber-700">
+            Tổng xuất:
+            <b>${reportMoney(monthExport)} VNĐ</b>
+          </span>
+
+        </div>
+
+      </section>`;
   }
 
-  contentEl.innerHTML = `<div class="space-y-4">
-    <div class="text-xs text-slate-500">Khoảng thời gian: <b>${fromLabel}</b> đến <b>${toLabel}</b> · ${data.length.toLocaleString('vi-VN')} dòng chi tiết</div>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-      <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-100"><div class="text-xs text-emerald-700">Tổng trị giá nhập</div><div class="font-bold text-lg text-emerald-800">${reportMoney(grandImport)} VNĐ</div></div>
-      <div class="p-3 rounded-lg bg-amber-50 border border-amber-100"><div class="text-xs text-amber-700">Tổng trị giá xuất</div><div class="font-bold text-lg text-amber-800">${reportMoney(grandExport)} VNĐ</div></div>
-    </div>
-    ${sectionHtml}
-  </div>`;
+  // Hiển thị toàn bộ báo cáo
+  contentEl.innerHTML = `
+    <div class="space-y-4">
+
+      <!-- Khoảng thời gian báo cáo -->
+      <div class="text-xs text-slate-500 pdf-hide">
+        Khoảng thời gian:
+        <b>${fromLabel}</b> đến <b>${toLabel}</b>
+        · ${data.length.toLocaleString('vi-VN')} dòng chi tiết
+      </div>
+
+      <!-- Tổng trị giá toàn bộ khoảng thời gian -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+
+        <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-100">
+          <div class="text-xs text-emerald-700">
+            Tổng trị giá nhập
+          </div>
+
+          <div class="font-bold text-lg text-emerald-800">
+            ${reportMoney(grandImport)} VNĐ
+          </div>
+        </div>
+
+        <div class="p-3 rounded-lg bg-amber-50 border border-amber-100">
+          <div class="text-xs text-amber-700">
+            Tổng trị giá xuất
+          </div>
+
+          <div class="font-bold text-lg text-amber-800">
+            ${reportMoney(grandExport)} VNĐ
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Chi tiết từng tháng -->
+      ${sectionHtml}
+
+    </div>`;
 }
 
 function renderSummaryInOutReport(data, fromDate, toDate) {
@@ -728,7 +894,7 @@ function renderSummaryInOutReport(data, fromDate, toDate) {
   </tr>`).join('');
 
   contentEl.innerHTML = `<div class="space-y-4">
-    <div class="text-xs text-slate-500">TỔNG HỢP NHẬP XUẤT từ ngày <b>${reportFormatDate(fromDate)}</b> đến ngày <b>${reportFormatDate(toDate)}</b></div>
+    <div class="text-xs text-slate-500 pdf-hide">TỔNG HỢP NHẬP XUẤT từ ngày <b>${reportFormatDate(fromDate)}</b> đến ngày <b>${reportFormatDate(toDate)}</b></div>
     <div class="overflow-x-auto"><table class="w-full min-w-[700px] text-left border-collapse border border-slate-200">
       <thead class="bg-slate-100 text-slate-700 uppercase text-[11px]"><tr>
         <th class="p-2.5 text-center">Ngày</th><th class="p-2.5 text-right">Nhập (VNĐ)</th><th class="p-2.5 text-right">Tỷ lệ</th><th class="p-2.5 text-right">Xuất (VNĐ)</th><th class="p-2.5 text-right">Tỷ lệ</th>
