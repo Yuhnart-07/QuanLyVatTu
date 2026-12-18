@@ -54,7 +54,7 @@ BEGIN
     DECLARE @MustChangePassword BIT = 0;
 
     SELECT TOP (1) @MustChangePassword =
-        CASE WHEN LoaiThaoTac = N'ADMIN_RESET' THEN 1 ELSE 0 END
+        CASE WHEN LoaiThaoTac IN (N'ADMIN_RESET', N'TAO_LOGIN') THEN 1 ELSE 0 END
     FROM dbo.NhatKyMatKhau WITH (INDEX = IX_NhatKyMatKhau_Username_ID)
     WHERE Username = @LoginName
     ORDER BY ID DESC;

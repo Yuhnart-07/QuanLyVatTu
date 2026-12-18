@@ -35,7 +35,24 @@ function errorMiddleware(err, req, res, next) {
   else if (sqlErrorNumber === 2627 || sqlErrorNumber === 2601) {
     statusCode = 409;
     errorCode = 'DUPLICATE_KEY';
-    message = 'Dữ liệu đã tồn tại trong hệ thống.';
+    const rawMsg = err.message || '';
+    if (rawMsg.includes('PK_DatHang')) {
+      message = 'Mã số đơn đặt hàng đã tồn tại trong hệ thống.';
+    } else if (rawMsg.includes('PK_CTDDH')) {
+      message = 'Vật tư bị trùng lặp trong cùng một đơn đặt hàng.';
+    } else if (rawMsg.includes('PK_Nhanvien')) {
+      message = 'Mã nhân viên đã tồn tại trong hệ thống.';
+    } else if (rawMsg.includes('PK_Vattu')) {
+      message = 'Mã vật tư đã tồn tại trong hệ thống.';
+    } else if (rawMsg.includes('UQ_Vattu_TenVT')) {
+      message = 'Tên vật tư đã tồn tại trong hệ thống.';
+    } else if (rawMsg.includes('PK_PhieuNhap')) {
+      message = 'Mã phiếu nhập đã tồn tại trong hệ thống.';
+    } else if (rawMsg.includes('PK_PhieuXuat')) {
+      message = 'Mã phiếu xuất đã tồn tại trong hệ thống.';
+    } else {
+      message = 'Dữ liệu đã tồn tại trong hệ thống.';
+    }
   }
   // Vi phạm khóa ngoại hoặc ràng buộc CHECK
   else if (sqlErrorNumber === 547) {

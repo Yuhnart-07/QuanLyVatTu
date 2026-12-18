@@ -55,7 +55,16 @@ document.addEventListener('DOMContentLoaded', () => {
     switchToCreateMode();
   }
 
-  // 8. Đóng tất cả dropdown chọn vật tư khi click ra ngoài hoặc bấm Escape
+  // 8. Tự động xóa viền đỏ báo lỗi trên các ô Master khi người dùng nhập/chọn lại
+  ['orderMasoDDH', 'orderNgay', 'orderNhaCC'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', () => el.classList.remove('border-rose-500'));
+      el.addEventListener('change', () => el.classList.remove('border-rose-500'));
+    }
+  });
+
+  // 9. Đóng tất cả dropdown chọn vật tư khi click ra ngoài hoặc bấm Escape
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.custom-mat-dropdown')) {
       closeAllMatDropdowns();
@@ -67,6 +76,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 });
+
+/**
+ * Xóa trạng thái viền đỏ báo lỗi trên các ô Master
+ */
+function clearMasterValidationErrors() {
+  ['orderMasoDDH', 'orderNgay', 'orderNhaCC'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('border-rose-500');
+  });
+}
 
 /**
  * Khởi tạo dữ liệu đơn đặt hàng và danh mục vật tư
@@ -475,6 +494,7 @@ function generateNextOrderCode() {
 function switchToCreateMode() {
   currentMode = 'CREATE';
   selectedOrderCode = null;
+  clearMasterValidationErrors();
 
   // 1. Cập nhật giao diện bảng bên trái: bỏ highlight dòng đang chọn
   document.querySelectorAll('#orderTableBody tr').forEach(row => {
@@ -564,6 +584,7 @@ async function selectOrderRow(masoDDH) {
   if (!masoDDH) return;
 
   selectedOrderCode = masoDDH;
+  clearMasterValidationErrors();
 
   // 1. Highlight dòng đang chọn trên bảng bên trái
   document.querySelectorAll('#orderTableBody tr').forEach(row => {
@@ -1246,6 +1267,8 @@ async function handleOrderFormSubmit(event) {
     showToast('warning', 'Đơn đặt hàng này đã phát sinh phiếu nhập kho, không được phép chỉnh sửa.');
     return;
   }
+
+  clearMasterValidationErrors();
 
   // 1. Kiểm tra Mã số Đơn đặt hàng (chỉ khi Lập mới)
   const masoEl = document.getElementById('orderMasoDDH');
