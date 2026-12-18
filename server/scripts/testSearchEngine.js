@@ -21,7 +21,7 @@ vm.runInContext(mainJs, context);
 const { removeVietnameseTones, matchSearchTerms } = context.window;
 
 console.log('===============================================================');
-console.log('🧪 KIỂM THỬ THUẬT TOÁN TÌM KIẾM TIẾNG VIỆT KHÔNG DẤU & GÕ DỞ DANG');
+console.log('KIEM THU THUAT TOAN TIM KIEM TIENG VIET KHONG DAU & GO DO DANG');
 console.log('===============================================================\n');
 
 const testCases = [
@@ -78,6 +78,18 @@ const testCases = [
     source: ['1', 'Nguyễn', 'Văn An'],
     query: '   ',
     expected: true
+  },
+  {
+    name: 'Tìm theo ngày lập định dạng dd/mm/yyyy ("13/11/2026")',
+    source: ['DDH00005', 'Công ty Cổ phần Thép Hòa Phát', 'Nguyễn Văn An', '1', '13/11/2026', '2026-11-13'],
+    query: '13/11/2026',
+    expected: true
+  },
+  {
+    name: 'Tìm theo ngày lập rút gọn dd/mm kết hợp từ khóa khác ("13/11 hoa phat")',
+    source: ['DDH00005', 'Công ty Cổ phần Thép Hòa Phát', 'Nguyễn Văn An', '1', '13/11/2026', '2026-11-13'],
+    query: '13/11 hoa phat',
+    expected: true
   }
 ];
 
@@ -86,11 +98,11 @@ testCases.forEach((tc, idx) => {
   const result = matchSearchTerms(tc.source, tc.query);
   const pass = result === tc.expected;
   if (pass) passCount++;
-  console.log(`  ${pass ? '✅ [PASS]' : '❌ [FAIL]'} Test ${idx + 1}: ${tc.name} -> ${result} (Kỳ vọng: ${tc.expected})`);
+  console.log(`  ${pass ? '[PASS]' : '[FAIL]'} Test ${idx + 1}: ${tc.name} -> ${result} (Kỳ vọng: ${tc.expected})`);
 });
 
 console.log(`\n===============================================================`);
-console.log(`🎉 TỔNG KẾT: ${passCount}/${testCases.length} TESTS ĐẠT YÊU CẦU (${Math.round(passCount / testCases.length * 100)}%)`);
+console.log(`TONG KET: ${passCount}/${testCases.length} TESTS DAT YEU CAU (${Math.round(passCount / testCases.length * 100)}%)`);
 console.log('===============================================================\n');
 
 if (passCount !== testCases.length) {

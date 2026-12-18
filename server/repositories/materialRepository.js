@@ -14,38 +14,56 @@ exports.getAll = async () => {
 
 exports.getById = async (mavt) => {
   const pool = await getPool();
+  const cleanMavt = mavt ? mavt.trim().toUpperCase() : '';
   const result = await pool.request()
-    .input('MAVT', sql.NChar(4), mavt)
+    .input('MAVT', sql.NChar(4), cleanMavt)
     .execute('sp_Vattu_GetById');
   return result.recordset[0] || null;
 };
 
 exports.create = async ({ mavt, tenvt, dvt, soluongton }) => {
   const pool = await getPool();
-  await pool.request()
-    .input('MAVT', sql.NChar(4), mavt)
-    .input('TENVT', sql.NVarChar(30), tenvt)
-    .input('DVT', sql.NVarChar(15), dvt)
-    .input('Soluongton', sql.Int, soluongton ? parseInt(soluongton, 10) : 0)
+  const cleanMavt = mavt ? mavt.trim().toUpperCase() : '';
+  const cleanTenvt = tenvt ? tenvt.trim() : '';
+  const cleanDvt = dvt ? dvt.trim() : '';
+  const sl = (soluongton !== undefined && soluongton !== null && soluongton !== '') 
+    ? parseInt(soluongton, 10) 
+    : 0;
+
+  const result = await pool.request()
+    .input('MAVT', sql.NChar(4), cleanMavt)
+    .input('TENVT', sql.NVarChar(30), cleanTenvt)
+    .input('DVT', sql.NVarChar(15), cleanDvt)
+    .input('Soluongton', sql.Int, sl)
     .execute('sp_Vattu_Create');
-  return { mavt, tenvt, dvt };
+
+  return result.recordset[0] || { mavt: cleanMavt, tenvt: cleanTenvt, dvt: cleanDvt, soluongton: sl };
 };
 
 exports.update = async (mavt, { tenvt, dvt, soluongton }) => {
   const pool = await getPool();
-  await pool.request()
-    .input('MAVT', sql.NChar(4), mavt)
-    .input('TENVT', sql.NVarChar(30), tenvt)
-    .input('DVT', sql.NVarChar(15), dvt)
-    .input('Soluongton', sql.Int, soluongton ? parseInt(soluongton, 10) : 0)
+  const cleanMavt = mavt ? mavt.trim().toUpperCase() : '';
+  const cleanTenvt = tenvt ? tenvt.trim() : '';
+  const cleanDvt = dvt ? dvt.trim() : '';
+  const sl = (soluongton !== undefined && soluongton !== null && soluongton !== '') 
+    ? parseInt(soluongton, 10) 
+    : null;
+
+  const result = await pool.request()
+    .input('MAVT', sql.NChar(4), cleanMavt)
+    .input('TENVT', sql.NVarChar(30), cleanTenvt)
+    .input('DVT', sql.NVarChar(15), cleanDvt)
+    .input('Soluongton', sql.Int, sl)
     .execute('sp_Vattu_Update');
-  return { mavt, tenvt, dvt };
+
+  return result.recordset[0] || { mavt: cleanMavt, tenvt: cleanTenvt, dvt: cleanDvt, soluongton: sl };
 };
 
 exports.delete = async (mavt) => {
   const pool = await getPool();
+  const cleanMavt = mavt ? mavt.trim().toUpperCase() : '';
   await pool.request()
-    .input('MAVT', sql.NChar(4), mavt)
+    .input('MAVT', sql.NChar(4), cleanMavt)
     .execute('sp_Vattu_Delete');
   return true;
 };

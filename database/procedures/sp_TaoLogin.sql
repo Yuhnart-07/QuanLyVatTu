@@ -1,0 +1,84 @@
+USE QLVT;
+GO
+
+IF OBJECT_ID('dbo.sp_TaoLogin', 'P') IS NOT NULL
+    DROP PROCEDURE dbo.sp_TaoLogin;
+GO
+
+CREATE PROCEDURE dbo.sp_TaoLogin
+    @MANV           INT,
+    @LoginName      NVARCHAR(50),
+    @Password       NVARCHAR(100),
+    @Role           NVARCHAR(20)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE @DbUserName SYSNAME = CAST(@MANV AS NVARCHAR(10));
+    DECLARE @SqlCmd NVARCHAR(MAX);
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        -- BƯỚC 1: Tạo Server Login 
+        SET @SqlCmd = N'CREATE LOGIN ' + QUOTENAME(@LoginName)
+                    + N' WITH PASSWORD = ' + QUOTENAME(@Password, '''')
+                    + N', CHECK_POLICY = OFF;';
+        EXEC sp_executesql @SqlCmd;
+
+        -- BƯỚC 2: Tạo Database User có tên là MANV
+        SET @SqlCmd = N'CREATE USER ' + QUOTENAME(@DbUserName)
+                    + N' FOR LOGIN ' + QUOTENAME(@LoginName) + N';';
+        EXEC sp_executesql @SqlCmd;
+
+        -- BƯỚC 3: Đưa Database User vào nhóm quyền (Admin hoặc Nhanvien)
+        SET @SqlCmd = N'ALTER ROLE ' + QUOTENAME(@Role)
+                    + N' ADD MEMBER ' + QUOTENAME(@DbUserName) + N';';
+        EXEC sp_executesql @SqlCmd;
+
+        -- BƯỚC 4: Cấp quyền server role securityadmin nếu là Admin
+        IF @Role = N'Admin'
+        BEGIN
+            SET @SqlCmd = N'ALTER SERVER ROLE [securityadmin] ADD MEMBER ' + QUOTENAME(@LoginName) + N';';
+            EXEC sp_executesql @SqlCmd;
+        END
+
+        -- BƯỚC 5: Ghi vết vào bảng NhatKyMatKhau
+        INSERT INTO dbo.NhatKyMatKhau (
+            MANV,
+            Username,
+            LoaiThaoTac,
+            NguoiThucHien_MANV,
+            NguoiThucHien_Username,
+            VaiTroNguoiThucHien,
+            GhiChu
+        )
+        VALUES (
+            @MANV,
+            @LoginName,
+            N'TAO_LOGIN',
+            TRY_CAST(USER_NAME() AS INT),
+            SUSER_SNAME(),
+            N'Admin',
+            N'Khởi tạo tài khoản đăng nhập lần đầu'
+        );
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0
+            ROLLBACK TRANSACTION;
+
+        DECLARE @ErrorMessage NVARCHAR(4000) = CASE ERROR_NUMBER()
+            WHEN 15025 THEN N'Tên đăng nhập đã tồn tại trong hệ thống. Vui lòng chọn tên đăng nhập khác.'
+            WHEN 15023 THEN N'Nhân viên này đã được cấp tài khoản đăng nhập trên hệ thống.'
+            WHEN 547 THEN N'Mã nhân viên không tồn tại trong hệ thống.'
+            ELSE ERROR_MESSAGE()
+        END;
+        THROW 50001, @ErrorMessage, 1;
+    END CATCH
+END;
+GO
+
+PRINT N'  [OK] Tạo Stored Procedure: sp_TaoLogin';
+GO

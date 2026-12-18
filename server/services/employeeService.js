@@ -75,7 +75,7 @@ exports.deleteEmployee = async (manv, session = null) => {
     throw error;
   }
 
-  // Thực thi xóa (nếu vướng BR11, SP sẽ ném lỗi 50001 tại đây trước khi ghi nhận Undo)
+  // Nếu vi phạm BR11, khóa ngoại chặn xóa (SQL 547) trước khi ghi nhận Undo.
   await employeeRepository.delete(manv);
 
   // Lưu vết phục hồi (Undo) 1 bước gần nhất vào phiên làm việc

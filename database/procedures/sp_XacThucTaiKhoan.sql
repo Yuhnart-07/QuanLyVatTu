@@ -1,13 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_XacThucTaiKhoan.sql
--- Mô tả: Xác thực tài khoản đăng nhập qua SQL Server Security (RULE 04)
---         Dùng hàm PWDCOMPARE để so khớp mật khẩu trực tiếp trong SP.
---         Trích xuất MANV từ tên Login theo quy ước NV_{MANV}.
---         Truy vấn Role (Admin / Nhanvien) qua sys.database_role_members.
--- Tham chiếu: Rule.md mục 12 & Rule 04, ImplementMap.md mục 7.1 & 12
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -16,93 +6,66 @@ IF OBJECT_ID('dbo.sp_XacThucTaiKhoan', 'P') IS NOT NULL
 GO
 
 CREATE PROCEDURE dbo.sp_XacThucTaiKhoan
-    @Username   NVARCHAR(50),
-    @Password   NVARCHAR(100)
 AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- -------------------------------------------------------
-    -- 1. Kiểm tra Login có tồn tại trong hệ thống SQL Server
-    -- -------------------------------------------------------
-    DECLARE @PasswordHash VARBINARY(MAX);
+    -- 1. Lấy chính xác Login Name và SID đang mở kết nối hiện tại
+    DECLARE @LoginName NVARCHAR(128) = SUSER_SNAME();
+    DECLARE @LoginSid VARBINARY(85) = SUSER_SID();
 
-    SELECT @PasswordHash = password_hash
-    FROM sys.sql_logins
-    WHERE name = @Username;
-
-    IF @PasswordHash IS NULL
-        THROW 50001, N'Tên đăng nhập không tồn tại trong hệ thống.', 1;
-
-    -- -------------------------------------------------------
-    -- 2. So khớp mật khẩu bằng hàm PWDCOMPARE gốc SQL Server
-    -- -------------------------------------------------------
-    IF PWDCOMPARE(@Password, @PasswordHash) = 0
-        THROW 50001, N'Mật khẩu không chính xác.', 1;
-
-    -- -------------------------------------------------------
-    -- 3. Tìm Database User tương ứng với Login trong CSDL QLVT (RULE 04)
-    -- -------------------------------------------------------
+    -- 2. Tìm Database User theo SID
     DECLARE @DbUserName NVARCHAR(128);
 
     SELECT @DbUserName = dp.name
     FROM sys.database_principals dp
-    INNER JOIN sys.server_principals sp ON dp.sid = sp.sid
-    WHERE sp.name = @Username;
+    WHERE dp.sid = @LoginSid
+      AND dp.type = 'S';
 
     IF @DbUserName IS NULL
-    BEGIN
         THROW 50001, N'Tài khoản chưa được phân quyền truy cập vào cơ sở dữ liệu QLVT!', 1;
-    END
 
-    -- -------------------------------------------------------
-    -- 4. Bóc tách MANV từ Database User Name (hỗ trợ USER_{MANV}, NV_{MANV}, hoặc số thuần)
-    -- -------------------------------------------------------
-    DECLARE @MANV INT = NULL;
-
-    IF @DbUserName LIKE 'USER[_]%'
-        SET @MANV = TRY_CAST(SUBSTRING(@DbUserName, 6, LEN(@DbUserName)) AS INT);
-    ELSE IF @DbUserName LIKE 'NV[_]%'
-        SET @MANV = TRY_CAST(SUBSTRING(@DbUserName, 4, LEN(@DbUserName)) AS INT);
-    ELSE
-        SET @MANV = TRY_CAST(@DbUserName AS INT);
+    -- 3. Xác định MANV từ Database User Name 
+    DECLARE @MANV INT = TRY_CAST(@DbUserName AS INT);
 
     IF @MANV IS NULL
-    BEGIN
-        THROW 50001, N'Không thể xác định mã nhân viên từ định danh bảo mật!', 1;
-    END
+        THROW 50001, N'Không thể xác định mã nhân viên từ định danh bảo mật.', 1;
 
-    -- Kiểm tra MANV có tồn tại trong bảng Nhanvien
-    IF NOT EXISTS (SELECT 1 FROM dbo.Nhanvien WHERE MANV = @MANV)
+    -- 4. Kiểm tra nhân viên và lấy họ tên
+    DECLARE @HoTen NVARCHAR(60);
+
+    SELECT @HoTen = RTRIM(HO) + N' ' + RTRIM(TEN)
+    FROM dbo.Nhanvien WITH (INDEX = PK_Nhanvien)
+    WHERE MANV = @MANV;
+
+    IF @@ROWCOUNT = 0
         THROW 50001, N'Không tìm thấy nhân viên tương ứng với tài khoản này.', 1;
 
-    -- -------------------------------------------------------
-    -- 5. Xác định Role qua sys.database_role_members
-    --    Ưu tiên: Admin > Nhanvien
-    -- -------------------------------------------------------
-    DECLARE @Role NVARCHAR(20) = N'Nhanvien'; -- Mặc định là Nhân viên
+    -- 5. Xác định nhóm quyền
+    DECLARE @Role NVARCHAR(20) = CASE
+        WHEN IS_ROLEMEMBER(N'Admin', @DbUserName) = 1 THEN N'Admin'
+        WHEN IS_ROLEMEMBER(N'Nhanvien', @DbUserName) = 1 THEN N'Nhanvien'
+    END;
 
-    -- Kiểm tra xem user có thuộc role 'Admin' không
-    IF EXISTS (
-        SELECT 1
-        FROM sys.database_role_members drm
-        INNER JOIN sys.database_principals role_dp ON drm.role_principal_id = role_dp.principal_id
-        INNER JOIN sys.database_principals member_dp ON drm.member_principal_id = member_dp.principal_id
-        WHERE member_dp.name = @DbUserName
-          AND role_dp.name = N'Admin'
-    )
-        SET @Role = N'Admin';
+    IF @Role IS NULL
+        THROW 50001, N'Tài khoản chưa được phân quyền trong hệ thống.', 1;
 
-    -- -------------------------------------------------------
-    -- 6. Trả về thông tin người dùng cho Node.js lưu vào session
-    -- -------------------------------------------------------
-    SELECT 
-        nv.MANV        AS manv,
-        RTRIM(nv.HO) + N' ' + RTRIM(nv.TEN) AS hoTen,
-        @Username      AS username,
-        @Role          AS role
-    FROM dbo.Nhanvien nv
-    WHERE nv.MANV = @MANV;
+    -- 6. Kiểm tra bắt buộc đổi mật khẩu
+    DECLARE @MustChangePassword BIT = 0;
+
+    SELECT TOP (1) @MustChangePassword =
+        CASE WHEN LoaiThaoTac IN (N'ADMIN_RESET', N'TAO_LOGIN') THEN 1 ELSE 0 END
+    FROM dbo.NhatKyMatKhau WITH (INDEX = IX_NhatKyMatKhau_Username_ID)
+    WHERE Username = @LoginName
+    ORDER BY ID DESC;
+
+    -- 7. Trả về trực tiếp từ các biến đã tổng hợp 
+    SELECT
+        @MANV               AS manv,
+        @HoTen              AS hoTen,
+        @LoginName          AS username,
+        @Role               AS role,
+        @MustChangePassword AS mustChangePassword;
 END;
 GO
 

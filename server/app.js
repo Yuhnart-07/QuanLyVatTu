@@ -8,8 +8,10 @@ const express = require('express');
 const path = require('path');
 const session = require('express-session');
 const env = require('./config/env');
-const { getPool } = require('./config/database');
+const { enableStrictSessionMode, getSessionPool } = require('./config/database');
 const errorMiddleware = require('./middlewares/errorMiddleware');
+
+enableStrictSessionMode();
 
 const expressLayouts = require('express-ejs-layouts');
 
@@ -36,13 +38,13 @@ app.use(session({
   cookie: {
     maxAge: 1000 * 60 * 60 * 8, // 8 tiếng
     httpOnly: true,
-    secure: env.NODE_ENV === 'production'
+    secure: false // Cho phép session cookie chạy qua HTTP (http://localhost:3000)
   }
 }));
 
 // 5. Middleware gắn thông tin người dùng vào view locals
 app.use((req, res, next) => {
-  res.locals.currentUser = req.session.user || null;
+  res.locals.currentUser = (req.session.user && getSessionPool(req.sessionID)) ? req.session.user : null;
   res.locals.path = req.path;
   next();
 });
@@ -55,16 +57,12 @@ app.use(errorMiddleware);
 
 // 8. Khởi động server
 const PORT = env.PORT;
-app.listen(PORT, async () => {
+app.listen(PORT, () => {
   console.log(`===================================================`);
-  console.log(`🚀 QLVT Server đang chạy tại: http://localhost:${PORT}`);
-  console.log(`📌 Môi trường: ${env.NODE_ENV}`);
+  console.log(`QLVT Server dang chay tai: http://localhost:${PORT}`);
+  console.log(`Moi truong: ${env.NODE_ENV}`);
+  console.log(`Che do CSDL: Ket noi truc tiep theo tai khoan dang nhap`);
   console.log(`===================================================`);
-  try {
-    await getPool();
-  } catch (err) {
-    console.warn('⚠️  Chưa kết nối được SQL Server. Vui lòng kiểm tra file .env');
-  }
 });
 
 module.exports = app;

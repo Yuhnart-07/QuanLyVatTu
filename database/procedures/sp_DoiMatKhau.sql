@@ -1,12 +1,3 @@
--- ====================================================================================
--- DỰ ÁN QUẢN LÝ NHẬP/XUẤT VẬT TƯ (QLVT)
--- File: sp_DoiMatKhau.sql
--- Mô tả: Đổi mật khẩu tài khoản SQL Server Login cho nhân viên đã đăng nhập
---         Xác minh mật khẩu cũ bằng PWDCOMPARE trước khi thực thi ALTER LOGIN.
--- Tham chiếu: Rule.md mục 12 & Rule 04, ImplementMap.md mục 7.1
--- Ràng buộc: BR13 - Chỉ đổi pass cho user đã có tài khoản đăng nhập
--- ====================================================================================
-
 USE QLVT;
 GO
 
@@ -22,37 +13,60 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- -------------------------------------------------------
-    -- 1. Kiểm tra Login có tồn tại
-    -- -------------------------------------------------------
-    DECLARE @PasswordHash VARBINARY(MAX);
+    -- 1. Xác định Database User, MANV và Role
+    DECLARE @LoginSid VARBINARY(85) = SUSER_SID(@Username);
+    DECLARE @DbUserName SYSNAME;
 
-    SELECT @PasswordHash = password_hash
-    FROM sys.sql_logins
-    WHERE name = @Username;
+    SELECT @DbUserName = dp.name
+    FROM sys.database_principals dp
+    WHERE dp.sid = @LoginSid
+      AND dp.type = 'S';
 
-    IF @PasswordHash IS NULL
-        THROW 50001, N'Tài khoản không tồn tại trong hệ thống.', 1;
+    DECLARE @MANV INT = TRY_CAST(@DbUserName AS INT);
 
-    -- -------------------------------------------------------
-    -- 2. Xác minh mật khẩu cũ bằng PWDCOMPARE
-    -- -------------------------------------------------------
-    IF PWDCOMPARE(@OldPassword, @PasswordHash) = 0
-        THROW 50001, N'Mật khẩu cũ không chính xác.', 1;
+    IF @MANV IS NULL
+        THROW 50001, N'Không thể xác định mã nhân viên từ định danh tài khoản này.', 1;
 
-    -- -------------------------------------------------------
-    -- 3. Thực thi đổi mật khẩu qua ALTER LOGIN (Dynamic SQL)
-    -- -------------------------------------------------------
-    DECLARE @SqlCmd NVARCHAR(500);
-    SET @SqlCmd = N'ALTER LOGIN ' + QUOTENAME(@Username) 
-                + N' WITH PASSWORD = ' + QUOTENAME(@NewPassword, '''');
+    DECLARE @Role NVARCHAR(20) = CASE
+        WHEN IS_ROLEMEMBER(N'Admin', @DbUserName) = 1 THEN N'Admin'
+        ELSE N'Nhanvien'
+    END;
+
+    -- 2. Thực thi đổi mật khẩu qua ALTER LOGIN ... OLD_PASSWORD (SQL Server tự xác thực mật khẩu cũ)
+    DECLARE @SqlCmd NVARCHAR(1000);
+    SET @SqlCmd = N'ALTER LOGIN ' + QUOTENAME(@Username)
+                + N' WITH PASSWORD = ' + QUOTENAME(@NewPassword, '''')
+                + N' OLD_PASSWORD = ' + QUOTENAME(@OldPassword, '''') + N';';
 
     BEGIN TRY
         EXEC sp_executesql @SqlCmd;
     END TRY
     BEGIN CATCH
-        THROW 50001, N'Không thể đổi mật khẩu. Mật khẩu mới có thể không đạt yêu cầu chính sách bảo mật SQL Server.', 1;
+        IF ERROR_NUMBER() = 15151
+            THROW 50001, N'Mật khẩu cũ không chính xác.', 1;
+        ELSE
+            THROW 50001, N'Không thể đổi mật khẩu. Mật khẩu mới có thể không đạt yêu cầu chính sách bảo mật SQL Server.', 1;
     END CATCH
+
+    -- 3. Tự động ghi vết vào bảng NhatKyMatKhau
+    INSERT INTO dbo.NhatKyMatKhau (
+        MANV,
+        Username,
+        LoaiThaoTac,
+        NguoiThucHien_MANV,
+        NguoiThucHien_Username,
+        VaiTroNguoiThucHien,
+        GhiChu
+    )
+    VALUES (
+        @MANV,
+        @Username,
+        N'TU_DOI_MAT_KHAU',
+        @MANV,
+        @Username,
+        @Role,
+        N'Chính chủ tự đổi mật mã cá nhân'
+    );
 END;
 GO
 

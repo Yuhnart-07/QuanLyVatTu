@@ -5,10 +5,10 @@
 <!-- Tham chiếu: De.md Mục II.1.1, PhanTichNghiepVu.md UC01, BR01, BR11 -->
 <!-- ======================================================= -->
 
-<div class="space-y-6">
+<div class="employee-page space-y-6">
 
   <!-- 1. BREADCRUMB & TIÊU ĐỀ TRANG -->
-  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+  <div class="flex flex-wrap justify-between items-center gap-4">
     <div>
       <h1 class="text-2xl font-bold text-slate-900 tracking-tight">
         Quản Lý Nhân Viên
@@ -44,13 +44,13 @@
   </div>
 
   <!-- 2. THẺ THỐNG KÊ TỔNG QUAN (QUICK METRICS) -->
-  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+  <div class="employee-stats grid grid-cols-3 gap-4">
     <!-- Tổng số nhân viên -->
     <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
       <div>
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tổng Nhân Sự</div>
-        <div class="text-2xl font-bold font-mono text-slate-900 mt-1" id="statTotalEmployees">
-          <%= (typeof employees !== 'undefined' && employees) ? employees.length : 0 %>
+        <div class="text-2xl font-bold text-slate-900 mt-1" id="statTotalEmployees">
+          <%= (typeof employees !== 'undefined' && employees) ? employees.length.toLocaleString('vi-VN') : 0 %>
         </div>
       </div>
       <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
@@ -62,11 +62,11 @@
     <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
       <div>
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Quy Tắc Lương Tối Thiểu</div>
-        <div class="text-2xl font-bold font-mono text-emerald-600 mt-1">
-          5,000,000 đ
+        <div class="text-2xl font-bold text-emerald-600 mt-1">
+          5.000.000 đ
         </div>
       </div>
-      <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl" title="Ràng buộc BR01: Lương >= 5.000.000 VNĐ">
+      <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl" title="Lương tối thiểu từ 5.000.000 VNĐ">
         <i class="fa-solid fa-shield-halved"></i>
       </div>
     </div>
@@ -75,7 +75,7 @@
     <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
       <div>
         <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tổng Quỹ Lương Cơ Bản</div>
-        <div class="text-2xl font-bold font-mono text-slate-900 mt-1" id="statTotalSalary">
+        <div class="text-2xl font-bold text-slate-900 mt-1" id="statTotalSalary">
           <% 
             let total = 0;
             if (typeof employees !== 'undefined' && employees) {
@@ -133,6 +133,8 @@
               <% 
                 const initials = (emp.TEN ? emp.TEN[0] : 'NV').toUpperCase();
                 const fullName = `${emp.HO || ''} ${emp.TEN || ''}`.trim();
+
+                const lockTitle = emp.LY_DO_KHOA_XOA || '';
               %>
               <tr class="hover:bg-slate-50/80 transition" 
                   data-manv="<%= emp.MANV %>" 
@@ -141,10 +143,11 @@
                   data-diachi="<%= emp.DIACHI || '' %>" 
                   data-ngaysinh="<%= emp.NGAYSINH ? new Date(emp.NGAYSINH).toISOString().split('T')[0] : '' %>" 
                   data-luong="<%= emp.LUONG || 0 %>" 
-                  data-ghichu="<%= emp.GHICHU || '' %>">
+                  data-ghichu="<%= emp.GHICHU || '' %>"
+                  data-ly-do-khoa-xoa="<%= lockTitle %>">
                 
                 <!-- Mã NV -->
-                <td class="sapo-cell-code font-bold font-mono text-slate-900">
+                <td class="sapo-cell-code font-bold text-slate-900">
                   <%= emp.MANV %>
                 </td>
 
@@ -166,11 +169,11 @@
                 </td>
 
                 <!-- Ngày sinh -->
-                <td class="text-slate-600 font-mono text-xs">
+                <td class="text-slate-600 text-xs">
                   <%= emp.NGAYSINH ? new Date(emp.NGAYSINH).toLocaleDateString('vi-VN') : '-' %>
                 </td>
 
-                <!-- Lương (Căn phải, màu emerald, font mono) -->
+                <!-- Lương (Căn phải, màu emerald) -->
                 <td class="sapo-cell-amount font-semibold text-emerald-600">
                   <%= Number(emp.LUONG || 0).toLocaleString('vi-VN') %> đ
                 </td>
@@ -180,7 +183,7 @@
                   <%= emp.GHICHU || '-' %>
                 </td>
 
-                <!-- Thao tác: Sửa, Xóa -->
+                <!-- Thao tác: Sửa, Xóa (Khóa xóa nếu đã lập chứng từ - BR11) -->
                 <td class="text-center">
                   <div class="inline-flex items-center space-x-1">
                     <button 
@@ -191,14 +194,23 @@
                     >
                       <i class="fa-regular fa-pen-to-square text-sm"></i>
                     </button>
-                    <button 
-                      type="button" 
-                      onclick="deleteEmployee(<%= emp.MANV %>, '<%= fullName.replace(/'/g, "\\'") %>')" 
-                      class="sapo-btn-icon delete" 
-                      title="Xóa nhân viên"
-                    >
-                      <i class="fa-regular fa-trash-can text-sm"></i>
-                    </button>
+                    <% if (lockTitle) { %>
+                      <span 
+                        class="sapo-btn-icon locked cursor-not-allowed inline-flex items-center justify-center text-slate-400 select-none" 
+                        title="<%= lockTitle %>"
+                      >
+                        <i class="fa-solid fa-lock text-xs"></i>
+                      </span>
+                    <% } else { %>
+                      <button 
+                        type="button" 
+                        onclick="deleteEmployee(<%= emp.MANV %>, '<%= fullName.replace(/'/g, "\\'") %>')" 
+                        class="sapo-btn-icon delete" 
+                        title="Xóa nhân viên"
+                      >
+                        <i class="fa-regular fa-trash-can text-sm"></i>
+                      </button>
+                    <% } %>
                   </div>
                 </td>
               </tr>

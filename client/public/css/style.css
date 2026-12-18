@@ -33,11 +33,14 @@
   --sapo-warning-light: #fffbeb;
 }
 
+body, input, textarea, select, button {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: -0.01em;
+}
+
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   background-color: var(--sapo-bg);
   color: var(--sapo-text-main);
-  letter-spacing: -0.01em;
 }
 
 /* ====================================================================================
@@ -100,16 +103,145 @@ body {
 
 /* Kiểu định dạng cho ô dữ liệu số & mã */
 .sapo-cell-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-weight: 600;
   color: var(--sapo-primary);
 }
 
 .sapo-cell-amount {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-weight: 600;
   text-align: right;
   white-space: nowrap;
+}
+
+/* Nhân viên: tính bố cục theo phần còn lại sau thanh điều hướng. */
+.employee-page {
+  container: employees / inline-size;
+  overflow-wrap: anywhere;
+}
+
+.employee-stats > div {
+  gap: 8px;
+}
+
+.employee-stats > div > div:last-child {
+  flex-shrink: 0;
+}
+
+#employeeTableBody td:nth-child(2) .rounded-full {
+  flex-shrink: 0;
+}
+
+@container employees (max-width: 58rem) {
+  .employee-page .employee-stats {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .employee-stats > div > div:first-child {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+
+  .employee-stats > div > div:first-child > :last-child {
+    margin: 0;
+    font-size: 1.25rem;
+  }
+
+  .employee-page .sapo-card > :last-child {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding-inline: 12px;
+  }
+
+  .employee-page :is(#paginationControls, #pageNumbersContainer) {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* Giữ đủ bảy trường cho cả hàng EJS và hàng dựng lại khi tìm kiếm. */
+  .employee-page .sapo-table, #employeeTableBody {
+    display: block;
+  }
+
+  .employee-page .sapo-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  #employeeTableBody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 16px;
+  }
+
+  #employeeTableBody td {
+    grid-column: 1 / -1;
+    max-width: none;
+    white-space: normal;
+    padding: 0;
+    border: 0;
+    font-size: 13px;
+  }
+
+  #employeeTableBody td:first-child:not([colspan]),
+  #employeeTableBody td:nth-child(2) { grid-column: 1; }
+  #employeeTableBody td:first-child:not([colspan])::before { content: "Mã NV: "; }
+  #employeeTableBody td:nth-child(7) {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+  }
+  #employeeTableBody td:nth-child(n+3):nth-child(-n+6) {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    text-align: right;
+    gap: 8px;
+  }
+  #employeeTableBody td::before {
+    color: #64748b;
+    font-weight: 400;
+    text-align: left;
+  }
+  #employeeTableBody td:nth-child(3)::before { content: "Địa chỉ"; }
+  #employeeTableBody td:nth-child(4)::before { content: "Ngày sinh"; }
+  #employeeTableBody td:nth-child(5)::before { content: "Lương cơ bản"; }
+  #employeeTableBody td:nth-child(6)::before { content: "Ghi chú"; }
+}
+
+@container employees (max-width: 17rem) {
+  .employee-stats > div > div:last-child { display: none; }
+  #employeeTableBody td:nth-child(n+3):nth-child(-n+6) {
+    grid-template-columns: 1fr;
+    gap: 2px;
+    text-align: left;
+  }
+}
+
+@media (max-width: 600px) {
+  #appLayoutRoot:has(.employee-page) > aside {
+    width: 56px;
+    overflow-y: auto;
+  }
+  #appLayoutRoot:has(.employee-page) aside :is(nav, .h-14) { padding-inline: 6px; }
+  #appLayoutRoot:has(.employee-page) aside a { justify-content: center; }
+  #appLayoutRoot:has(.employee-page) aside nav > div > :first-child,
+  #appLayoutRoot:has(.employee-page) aside > div:last-child { display: none; }
+  #appLayoutRoot:has(.employee-page) header .sapo-search-kbd { display: none; }
+  #appLayoutRoot:has(.employee-page) header .sapo-search-input { padding-right: 6px; }
+  #appLayoutRoot:has(.employee-page) aside a > :last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 .sapo-cell-link {
@@ -122,6 +254,46 @@ body {
 .sapo-cell-link:hover {
   text-decoration: underline;
   color: var(--sapo-primary-hover);
+}
+
+/* ====================================================================================
+   BẢNG RÚT GỌN ĐƠN ĐẶT HÀNG (SPLIT-VIEW MỤC 1.3 - HIỂN THỊ GỌN, KHÔNG TRÀN NGANG)
+   ==================================================================================== */
+.order-compact-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.order-compact-table thead {
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.order-compact-table th {
+  padding: 8px 6px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.order-compact-table td {
+  padding: 8px 6px !important;
+  border-bottom: 1px solid #f1f5f9;
+  color: #1e293b;
+  vertical-align: middle;
+  font-size: 12px;
+}
+
+.order-compact-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.order-compact-table tbody tr:hover {
+  background-color: rgba(239, 246, 255, 0.6);
 }
 
 /* ====================================================================================
@@ -244,6 +416,17 @@ body {
 .sapo-btn-icon.delete:hover {
   background-color: var(--sapo-danger-light);
   color: var(--sapo-danger);
+}
+
+.sapo-btn-icon.locked {
+  cursor: not-allowed;
+  color: #94a3b8;
+  opacity: 0.85;
+}
+
+.sapo-btn-icon.locked:hover {
+  background-color: #f1f5f9;
+  color: #64748b;
 }
 
 /* ====================================================================================
@@ -402,7 +585,6 @@ body {
   padding: 2px 6px;
   font-size: 10px;
   font-weight: 600;
-  font-family: ui-monospace, monospace;
   background-color: #e2e8f0;
   color: #64748b;
   border-radius: 4px;
@@ -476,17 +658,100 @@ body {
   background: #94a3b8;
 }
 
-/* Chế độ in báo cáo chuẩn */
+.print-only {
+  display: none;
+}
+
+/* Chế độ in báo cáo chuẩn A4 */
 @media print {
-  header, aside, .sapo-btn, .sapo-search-box, .no-print {
+  @page {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  html, body, #appLayoutRoot, #appMainColumn, #appMainContent {
+    height: auto !important;
+    width: 100% !important;
+    overflow: visible !important;
+    display: block !important;
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  header, aside, .sapo-btn, .sapo-search-box, .no-print, #appModal, #confirmModal, #sapoToastContainer {
     display: none !important;
   }
-  main {
-    padding: 0 !important;
-    background: #ffffff !important;
+
+  .print-only {
+    display: block !important;
   }
-  .sapo-card {
+
+  tr.print-only {
+    display: table-row !important;
+  }
+
+  .sapo-card, #reportResultContainer {
     border: none !important;
     box-shadow: none !important;
+    padding: 12mm 14mm !important;
+    font-family: "Times New Roman", Times, serif !important;
+    color: #0f172a !important;
+  }
+
+  #reportContent {
+    overflow: visible !important;
+  }
+
+  #reportContent table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto;
+    font-size: 11pt !important;
+  }
+
+  #reportContent th,
+  #reportContent td {
+    border: 1px solid #1e293b !important;
+    padding: 5px 6px !important;
+    color: #0f172a !important;
+    background: #ffffff !important;
+  }
+
+  #reportContent td span {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    color: #0f172a !important;
+    font-weight: 400 !important;
+  }
+
+  #reportContent thead th {
+    background: #f8fafc !important;
+    font-weight: 700 !important;
+  }
+
+  #reportContent thead {
+    display: table-header-group;
+  }
+
+  #reportContent tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* ====================================================================================
+     8. ẨN NHỮNG DÒNG KHÔNG CẦN THIẾT TRONG BÁO CÁO PDF
+     ==================================================================================== */
+
+  .pdf-hide {
+    display: none !important;
   }
 }

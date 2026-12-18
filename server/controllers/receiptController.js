@@ -8,11 +8,24 @@ const receiptService = require('../services/receiptService');
 
 exports.getAll = async (req, res, next) => {
   try {
-    const receipts = await receiptService.getAllReceipts();
+    const result = await receiptService.searchReceipts(req.query || {});
     if (req.xhr || req.headers.accept?.includes('application/json')) {
-      return res.json({ success: true, data: receipts });
+      return res.json({
+        success: true,
+        data: result.items,
+        summary: result.summary,
+        pagination: result.pagination,
+        filterOptions: result.filterOptions
+      });
     }
-    res.render('receipts/index', { title: 'Quản lý Phiếu nhập', receipts });
+    res.render('receipts/index', {
+      title: 'Quản lý Phiếu nhập',
+      receipts: result.items,
+      summary: result.summary,
+      pagination: result.pagination,
+      filterOptions: result.filterOptions,
+      filters: req.query || {}
+    });
   } catch (err) {
     next(err);
   }
@@ -54,3 +67,22 @@ exports.delete = async (req, res, next) => {
     next(err);
   }
 };
+
+exports.getOrderItems = async (req, res, next) => {
+  try {
+    const items = await receiptService.getOrderItems(req.params.masoDDH);
+    res.json({ success: true, data: items });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.getAvailableOrders = async (req, res, next) => {
+  try {
+    const orders = await receiptService.getAvailableOrders();
+    res.json({ success: true, data: orders });
+  } catch (err) {
+    next(err);
+  }
+};
+

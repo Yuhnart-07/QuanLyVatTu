@@ -101,6 +101,9 @@ function showToast(type = 'success', message = '', duration = 3500) {
     document.body.appendChild(container);
   }
 
+  // Chặn hiện nhiều thông báo dồn ứ (stacking) khi bấm liên tục: Giữ duy nhất 1 thông báo tại vị trí đầu tiên
+  container.innerHTML = '';
+
   const toast = document.createElement('div');
   toast.className = `sapo-toast ${type}`;
 
@@ -142,7 +145,9 @@ async function apiRequest(url, method = 'GET', body = null) {
     const res = await fetch(url, options);
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.message || 'Đã có lỗi xảy ra');
+      const error = new Error(data.message || 'Đã có lỗi xảy ra');
+      error.errorCode = data.errorCode;
+      throw error;
     }
     return data;
   } catch (err) {
@@ -155,6 +160,44 @@ async function apiRequest(url, method = 'GET', body = null) {
 function formatCurrency(num) {
   if (num === null || num === undefined) return '0';
   return Number(num).toLocaleString('vi-VN');
+}
+
+// Dấu chấm tách hàng nghìn, dấu phẩy dành cho phần lẻ của lương.
+const salaryFormatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 20 });
+
+function setGroupedValue(input, formatted) {
+  if (input.value === formatted) return;
+  const before = input.value.slice(0, input.selectionStart).replace(/\./g, '');
+  let position = 0;
+  let remaining = before.length;
+  while (position < formatted.length && remaining > 0) {
+    if (formatted[position++] !== '.') remaining--;
+  }
+  input.value = formatted;
+  input.setSelectionRange(position, position);
+}
+
+function formatGroupedInput(input, event) {
+  const decimal = input.inputMode === 'decimal';
+  const raw = input.value.replace(/\./g, '');
+  const valid = decimal ? /^\d+(,\d*)?$/.test(raw) : /^\d+$/.test(raw);
+  // Phân biệt dấu chấm người dùng nhập với dấu nhóm tự sinh khi sửa giữa số.
+  const checkGrouping = input.validity.customError || event.data?.includes('.') ||
+    event.inputType === 'insertFromPaste';
+  const badGrouping = checkGrouping && input.value.includes('.') &&
+    !/^\d{1,3}(\.\d{3})+(,\d*)?$/.test(input.value);
+  input.setCustomValidity(input.value && (!valid || badGrouping)
+    ? (decimal ? 'Nhập lương theo định dạng 8.200.000 hoặc 8.200.000,5.' : 'Số lượng tồn kho phải là số nguyên không âm.')
+    : '');
+  if (!valid || badGrouping) return;
+
+  const [integer, fraction] = raw.split(',');
+  const grouped = BigInt(integer).toLocaleString('vi-VN');
+  setGroupedValue(input, fraction === undefined ? grouped : grouped + ',' + fraction);
+}
+
+function parseGroupedNumber(value) {
+  return Number(value.replace(/\./g, '').replace(',', '.'));
 }
 
 function formatDate(dateString) {

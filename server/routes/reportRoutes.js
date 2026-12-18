@@ -9,6 +9,7 @@ const router = express.Router();
 const reportController = require('../controllers/reportController');
 
 router.get('/', reportController.index);
+router.get('/export-excel', reportController.exportExcel);
 router.get('/employees', reportController.getEmployeeListReport);
 router.get('/materials', reportController.getMaterialListReport);
 router.get('/pending-orders', reportController.getPendingOrdersReport);

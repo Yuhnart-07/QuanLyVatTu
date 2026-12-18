@@ -10,8 +10,6 @@ module.exports = {
   NODE_ENV: process.env.NODE_ENV || 'development',
   SESSION_SECRET: process.env.SESSION_SECRET || 'qlvt-super-secret-key-2024',
   DB: {
-    USER: process.env.DB_USER || 'sa',
-    PASSWORD: process.env.DB_PASSWORD || 'YourPassword123',
     SERVER: process.env.DB_SERVER || 'localhost',
     PORT: parseInt(process.env.DB_PORT, 10) || 1433,
     NAME: process.env.DB_NAME || 'QLVT'
