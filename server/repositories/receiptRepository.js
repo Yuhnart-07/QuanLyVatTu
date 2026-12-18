@@ -14,17 +14,18 @@ exports.getAll = async () => {
   return result.recordset;
 };
 
-exports.search = async ({ searchField, q, nhaCC, manv, fromDate, toDate, page, pageSize }) => {
+exports.search = async ({ q, nhaCC, manv, fromDate, toDate, page, pageSize, includeFilterOptions = true }) => {
   const pool = await getPool();
+  const shouldIncludeOptions = includeFilterOptions !== false;
   const result = await pool.request()
-    .input('SearchField', sql.NVarChar(20), searchField || 'all')
-    .input('TuKhoa', sql.NVarChar(100), q || null)
+    .input('TuKhoa', sql.NVarChar(50), q || null)
     .input('NhaCC', sql.NVarChar(100), nhaCC || null)
     .input('MANV', sql.Int, manv || null)
     .input('TuNgay', sql.Date, fromDate || null)
     .input('DenNgay', sql.Date, toDate || null)
     .input('PageIndex', sql.Int, page || 1)
     .input('PageSize', sql.Int, pageSize || 10)
+    .input('IncludeFilterOptions', sql.Bit, shouldIncludeOptions ? 1 : 0)
     .execute('sp_PhieuNhap_Search');
 
   const items = result.recordsets[0] || [];
@@ -33,8 +34,13 @@ exports.search = async ({ searchField, q, nhaCC, manv, fromDate, toDate, page, p
     TotalValue: 0,
     UniqueOrders: 0
   };
-  const suppliers = (result.recordsets[2] || []).map(r => r.NhaCC).filter(Boolean);
-  const employees = result.recordsets[3] || [];
+
+  let filterOptions = null;
+  if (shouldIncludeOptions) {
+    const suppliers = (result.recordsets[2] || []).map(r => r.NhaCC).filter(Boolean);
+    const employees = result.recordsets[3] || [];
+    filterOptions = { suppliers, employees };
+  }
 
   return {
     items,
@@ -43,10 +49,7 @@ exports.search = async ({ searchField, q, nhaCC, manv, fromDate, toDate, page, p
       totalValue: Number(summaryRow.TotalValue) || 0,
       uniqueOrders: Number(summaryRow.UniqueOrders) || 0
     },
-    filterOptions: {
-      suppliers,
-      employees
-    }
+    filterOptions
   };
 };
 

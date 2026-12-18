@@ -19,7 +19,6 @@ function resolveReceiptErrorCode(detail) {
 
 function resolveSearchErrorCode(detail) {
   const path = detail.path || [];
-  if (path[0] === 'searchField') return 'INVALID_SEARCH_FIELD';
   if (path[0] === 'q') return 'INVALID_SEARCH_QUERY';
   if (path[0] === 'manv') return 'INVALID_MANV';
   if (path[0] === 'fromDate' || path[0] === 'toDate') return 'INVALID_DATE_FILTER';
@@ -109,20 +108,13 @@ module.exports.validateCreate = (req, res, next) => {
 
 module.exports.validateSearchQuery = (req, res, next) => {
   const schema = Joi.object({
-    searchField: Joi.string()
-      .trim()
-      .valid('all', 'MAPN', 'MasoDDH', 'NhaCC', 'HoTenNV', 'NGAY')
-      .default('all')
-      .messages({
-        'any.only': 'Phạm vi trường tìm kiếm không hợp lệ!'
-      }),
     q: Joi.string()
       .trim()
-      .max(100)
+      .max(50)
       .allow('')
       .default('')
       .messages({
-        'string.max': 'Từ khóa tìm kiếm tối đa 100 ký tự!'
+        'string.max': 'Từ khóa mã phiếu nhập / mã DDH tối đa 50 ký tự!'
       }),
     nhaCC: Joi.string()
       .trim()
@@ -171,7 +163,11 @@ module.exports.validateSearchQuery = (req, res, next) => {
       .default(10)
       .messages({
         'any.only': 'Số kết quả mỗi trang chỉ hỗ trợ 10 hoặc 20!'
-      })
+      }),
+    includeFilterOptions: Joi.boolean()
+      .truthy('1', 'true')
+      .falsy('0', 'false')
+      .default(true)
   }).unknown(true);
 
   const { ok, value } = validateWithSchema(schema, req.query, res, resolveSearchErrorCode);
@@ -187,7 +183,8 @@ module.exports.validateSearchQuery = (req, res, next) => {
 
   req.query = {
     ...value,
-    manv: value.manv === '' ? null : Number(value.manv)
+    manv: value.manv === '' ? null : Number(value.manv),
+    includeFilterOptions: value.includeFilterOptions !== false
   };
   next();
 };

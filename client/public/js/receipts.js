@@ -18,17 +18,11 @@ let latestReceiptRequestId = 0;
 document.addEventListener('DOMContentLoaded', () => {
   initReceiptDataFromDOM();
 
-  const searchFieldSelect = document.getElementById('receiptSearchField');
   const supplierSelect = document.getElementById('filterReceiptSupplier');
   const employeeSelect = document.getElementById('filterReceiptEmployee');
   const fromDateInput = document.getElementById('filterReceiptFromDate');
   const toDateInput = document.getElementById('filterReceiptToDate');
 
-  if (searchFieldSelect) {
-    searchFieldSelect.addEventListener('change', () => {
-      updateReceiptSearchPlaceholder();
-    });
-  }
   if (supplierSelect) supplierSelect.addEventListener('change', () => fetchReceiptsFromServer(1));
   if (employeeSelect) employeeSelect.addEventListener('change', () => fetchReceiptsFromServer(1));
   if (fromDateInput) fromDateInput.addEventListener('change', () => fetchReceiptsFromServer(1));
@@ -42,8 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  updateReceiptSearchPlaceholder();
-  renderCurrentReceiptState();
+  renderCurrentReceiptState(true);
 });
 
 function escapeHtml(str) {
@@ -95,23 +88,6 @@ function initReceiptDataFromDOM() {
   receiptState = { items, summary, pagination, filterOptions };
   currentPage = Number(pagination.page) || 1;
   pageSize = Number(pagination.pageSize) || 10;
-}
-
-const RECEIPT_SEARCH_HINTS = {
-  all: 'Nhập từ khóa bất kỳ (Mã PN, DDH, NCC, Nhân viên, Ngày) rồi bấm Tìm kiếm...',
-  MAPN: 'Nhập mã phiếu nhập (VD: PN000001) rồi bấm Tìm kiếm...',
-  MasoDDH: 'Nhập mã đơn đặt hàng (VD: DDH00002) rồi bấm Tìm kiếm...',
-  NhaCC: 'Nhập tên nhà cung cấp (hỗ trợ không dấu) rồi bấm Tìm kiếm...',
-  HoTenNV: 'Nhập tên hoặc mã nhân viên nhận rồi bấm Tìm kiếm...',
-  NGAY: 'Nhập ngày nhập (VD: 15/03/2024 hoặc 2024-03) rồi bấm Tìm kiếm...'
-};
-
-function updateReceiptSearchPlaceholder() {
-  const searchInput = document.getElementById('receiptSearchInput');
-  const searchField = document.getElementById('receiptSearchField')?.value || 'all';
-  if (searchInput) {
-    searchInput.placeholder = RECEIPT_SEARCH_HINTS[searchField] || RECEIPT_SEARCH_HINTS.all;
-  }
 }
 
 /**
@@ -179,8 +155,10 @@ function updateReceiptStatistics(summary) {
   if (uniqueOrdersEl) uniqueOrdersEl.innerText = uniqueOrders.toString();
 }
 
-function renderCurrentReceiptState() {
-  populateReceiptFilterOptions(receiptState.filterOptions);
+function renderCurrentReceiptState(shouldRefreshOptions = false) {
+  if (shouldRefreshOptions) {
+    populateReceiptFilterOptions(receiptState.filterOptions);
+  }
   updateResetButtonState();
   updateReceiptStatistics(receiptState.summary);
   renderReceiptsTable(receiptState.items, receiptState.pagination);
@@ -190,8 +168,7 @@ function renderCurrentReceiptState() {
 /**
  * Tạo query string chuẩn gửi lên backend (/receipts -> sp_PhieuNhap_Search)
  */
-function buildReceiptSearchQuery(targetPage) {
-  const searchField = document.getElementById('receiptSearchField')?.value || 'all';
+function buildReceiptSearchQuery(targetPage, includeFilterOptions = false) {
   const q = (document.getElementById('receiptSearchInput')?.value || '').trim();
   const nhaCC = document.getElementById('filterReceiptSupplier')?.value || '';
   const manv = document.getElementById('filterReceiptEmployee')?.value || '';
@@ -199,7 +176,6 @@ function buildReceiptSearchQuery(targetPage) {
   const toDate = document.getElementById('filterReceiptToDate')?.value || '';
 
   const params = new URLSearchParams();
-  params.set('searchField', searchField);
   if (q) params.set('q', q);
   if (nhaCC) params.set('nhaCC', nhaCC);
   if (manv) params.set('manv', manv);
@@ -207,13 +183,15 @@ function buildReceiptSearchQuery(targetPage) {
   if (toDate) params.set('toDate', toDate);
   params.set('page', String(targetPage));
   params.set('pageSize', String(pageSize));
+  params.set('includeFilterOptions', includeFilterOptions ? '1' : '0');
   return params;
 }
 
 /**
  * Gọi API Backend (thực thi sp_PhieuNhap_Search) và đồng bộ toàn bộ bảng, Quick Metrics, phân trang
  */
-async function fetchReceiptsFromServer(targetPage = 1) {
+async function fetchReceiptsFromServer(targetPage = 1, options = {}) {
+  const includeFilterOptions = options?.includeFilterOptions === true;
   const fromDate = document.getElementById('filterReceiptFromDate')?.value || '';
   const toDate = document.getElementById('filterReceiptToDate')?.value || '';
   if (fromDate && toDate && fromDate > toDate) {
@@ -226,7 +204,7 @@ async function fetchReceiptsFromServer(targetPage = 1) {
   if (btnSearch) btnSearch.disabled = true;
 
   try {
-    const params = buildReceiptSearchQuery(targetPage);
+    const params = buildReceiptSearchQuery(targetPage, includeFilterOptions);
     const res = await apiRequest(`/receipts?${params.toString()}`);
     if (reqId !== latestReceiptRequestId) return false;
 
@@ -245,9 +223,10 @@ async function fetchReceiptsFromServer(targetPage = 1) {
         res.data.length === 0 &&
         targetPage > serverPagination.totalPages
       ) {
-        return fetchReceiptsFromServer(serverPagination.totalPages);
+        return fetchReceiptsFromServer(serverPagination.totalPages, options);
       }
 
+      const hasNewFilterOptions = Boolean(res.filterOptions);
       receiptState = {
         items: (res.data || []).map(r => ({
           ...r,
@@ -261,7 +240,7 @@ async function fetchReceiptsFromServer(targetPage = 1) {
 
       currentPage = Number(serverPagination.page) || 1;
       pageSize = Number(serverPagination.pageSize) || pageSize;
-      renderCurrentReceiptState();
+      renderCurrentReceiptState(hasNewFilterOptions);
       return true;
     }
   } catch (err) {
@@ -280,20 +259,17 @@ function handleSearchSubmit() {
 
 function resetReceiptFilters() {
   const searchInput = document.getElementById('receiptSearchInput');
-  const searchFieldSelect = document.getElementById('receiptSearchField');
   const supplierSelect = document.getElementById('filterReceiptSupplier');
   const employeeSelect = document.getElementById('filterReceiptEmployee');
   const fromDateInput = document.getElementById('filterReceiptFromDate');
   const toDateInput = document.getElementById('filterReceiptToDate');
 
   if (searchInput) searchInput.value = '';
-  if (searchFieldSelect) searchFieldSelect.value = 'all';
   if (supplierSelect) supplierSelect.value = '';
   if (employeeSelect) employeeSelect.value = '';
   if (fromDateInput) fromDateInput.value = '';
   if (toDateInput) toDateInput.value = '';
 
-  updateReceiptSearchPlaceholder();
   fetchReceiptsFromServer(1);
 }
 
@@ -470,7 +446,7 @@ function goToNextPage() {
  * Tải lại danh sách phiếu nhập từ Backend qua Stored Procedure sp_PhieuNhap_Search
  */
 async function reloadReceiptsData(targetPage = currentPage) {
-  await fetchReceiptsFromServer(targetPage);
+  await fetchReceiptsFromServer(targetPage, { includeFilterOptions: true });
 }
 
 /**

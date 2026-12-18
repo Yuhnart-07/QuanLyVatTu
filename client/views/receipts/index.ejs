@@ -90,26 +90,13 @@
     <!-- Thanh tìm kiếm & Bộ lọc nhiều trường gọi Stored Procedure phía máy chủ -->
     <div class="p-4 border-b border-slate-100 space-y-3 bg-slate-50/40">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <form onsubmit="event.preventDefault(); handleSearchSubmit();" class="flex flex-1 flex-wrap sm:flex-nowrap items-center gap-2 min-w-[260px] max-w-3xl">
-          <select
-            id="receiptSearchField"
-            aria-label="Phạm vi trường tìm kiếm"
-            class="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:border-[#0088ff] focus:ring-1 focus:ring-[#0088ff]"
-          >
-            <option value="all">Tất cả trường</option>
-            <option value="MAPN">Mã PN</option>
-            <option value="MasoDDH">Mã số DDH</option>
-            <option value="NhaCC">Nhà cung cấp</option>
-            <option value="HoTenNV">Nhân viên nhận</option>
-            <option value="NGAY">Ngày nhập</option>
-          </select>
-
+        <form onsubmit="event.preventDefault(); handleSearchSubmit();" class="flex flex-1 flex-wrap sm:flex-nowrap items-center gap-2 min-w-[260px] max-w-2xl">
           <div class="relative flex-1 min-w-[220px]">
             <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
             <input 
               type="text" 
               id="receiptSearchInput"
-              placeholder="Nhập từ khóa theo trường đã chọn rồi bấm Tìm kiếm..." 
+              placeholder="Tìm theo Mã PN (VD: PN000001) hoặc Mã DDH (VD: DDH00001)..." 
               class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#0088ff] focus:ring-1 focus:ring-[#0088ff]"
             >
           </div>
