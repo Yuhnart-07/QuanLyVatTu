@@ -675,7 +675,7 @@ async function handleEmployeeSubmit(e, action, manv = null) {
     closeModal();
     showToast('success', res.message);
     updateUndoButton(res.undoState);
-    await reloadEmployeeList();
+    await reloadEmployeeList({ preserveView: true });
 
   } catch (err) {
     if (submitBtn) {
@@ -699,7 +699,7 @@ function deleteEmployee(manv, fullName) {
         const res = await apiRequest(`/employees/${manv}`, 'DELETE');
         showToast('success', res.message);
         updateUndoButton(res.undoState);
-        await reloadEmployeeList();
+        await reloadEmployeeList({ preserveView: true });
       } catch (err) {
         // Chứng từ có thể phát sinh sau khi danh sách được tải.
         if (err.errorCode === 'CONSTRAINT_VIOLATION') {
@@ -726,7 +726,7 @@ async function handleUndoClick() {
     const res = await apiRequest('/employees/undo', 'POST');
     showToast('success', res.message);
     updateUndoButton(res.undoState);
-    await reloadEmployeeList();
+    await reloadEmployeeList({ preserveView: true });
   } catch (err) {
     // Nếu undo thất bại
     await checkUndoState();

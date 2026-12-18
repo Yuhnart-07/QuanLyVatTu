@@ -36,10 +36,7 @@ BEGIN
         nk.LoaiThaoTac,
         nk.NguoiThucHien_MANV,
         nk.NguoiThucHien_Username,
-        CASE
-            WHEN nv.MANV IS NOT NULL THEN RTRIM(nv.HO) + N' ' + RTRIM(nv.TEN)
-            ELSE nk.NguoiThucHien_Username
-        END AS NguoiThucHien_HoTen,
+        RTRIM(nv.HO) + N' ' + RTRIM(nv.TEN) AS NguoiThucHien_HoTen,
         nk.VaiTroNguoiThucHien,
         CONVERT(VARCHAR(19), nk.NgayThucHien, 120) AS NgayThucHien,
         nk.GhiChu

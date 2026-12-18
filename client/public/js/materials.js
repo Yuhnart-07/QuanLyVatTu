@@ -364,7 +364,13 @@ function goToNextPage() {
  * Xử lý tìm kiếm thời gian thực thông minh trên giao diện
  */
 function handleMaterialSearch(e) {
-  const query = (e.target.value || '').trim();
+  filterMaterials(e.target.value);
+  currentPage = 1;
+  renderPaginatedTable();
+}
+
+function filterMaterials(value) {
+  const query = (value || '').trim();
   const matcher = (typeof window.matchSearchTerms === 'function') 
     ? window.matchSearchTerms 
     : (typeof matchSearchTerms === 'function' ? matchSearchTerms : null);
@@ -389,9 +395,6 @@ function handleMaterialSearch(e) {
       return searchFields.join(' ').toLowerCase().includes(query.toLowerCase());
     });
   }
-
-  currentPage = 1;
-  renderPaginatedTable();
 }
 
 /**
@@ -857,14 +860,10 @@ async function reloadMaterialsData() {
     if (json.success && Array.isArray(json.data)) {
       currentMaterials = [...json.data];
       
-      // Duy trì bộ lọc hiện tại nếu có từ khóa
+      // Duy trì bộ lọc hiện tại và trang hiện tại (không reset về trang 1)
       const searchInput = document.getElementById('materialSearch');
-      if (searchInput && searchInput.value.trim()) {
-        handleMaterialSearch({ target: searchInput });
-      } else {
-        filteredMaterials = [...currentMaterials];
-        renderPaginatedTable();
-      }
+      filterMaterials(searchInput ? searchInput.value : '');
+      renderPaginatedTable();
 
       updateStatistics(currentMaterials);
       updateUndoButton(json.undoState);

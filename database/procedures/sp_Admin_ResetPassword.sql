@@ -30,7 +30,7 @@ BEGIN
             THROW 50001, N'Không thể đặt lại mật khẩu. Mật khẩu mới có thể không đạt yêu cầu bảo mật SQL Server.', 1;
     END CATCH
 
-    -- 2. Tự động ghi nhận vào Hộp Đen Minh Bạch (FK_NhatKyMatKhau_NhanVien tự kiểm tra @TargetMANV)
+    -- 2. Tự động ghi nhận vào Nhật Ký Mật Khẩu 
     INSERT INTO dbo.NhatKyMatKhau (
         MANV,
         Username,
@@ -38,7 +38,6 @@ BEGIN
         NguoiThucHien_MANV,
         NguoiThucHien_Username,
         VaiTroNguoiThucHien,
-        NgayThucHien,
         GhiChu
     )
     VALUES (
@@ -48,7 +47,6 @@ BEGIN
         @AdminMANV,
         @AdminUsername,
         N'Admin',
-        GETDATE(),
         N'Quản trị viên đặt lại mật khẩu cho nhân viên'
     );
 END;

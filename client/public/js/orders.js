@@ -214,21 +214,32 @@ function getOrderStatusMeta(order) {
 }
 
 /**
- * Xử lý tìm kiếm thời gian thực (hỗ trợ tiếng Việt không dấu & ngày lập qua matchSearchTerms)
+ * Sắp xếp danh sách đơn đặt hàng theo thứ tự mới nhất -> cũ nhất (NGAY giảm dần, MasoDDH giảm dần)
  */
-function handleOrderSearch(e) {
-  const query = e.target.value.trim();
-
-  if (!query) {
-    // Sắp xếp đơn đặt hàng theo thứ tự mới nhất -> cũ nhất (NGAY giảm dần, MasoDDH giảm dần)
-  currentOrders.sort((a, b) => {
+function sortOrders(list) {
+  list.sort((a, b) => {
     const timeA = a.NGAY ? new Date(a.NGAY).getTime() : 0;
     const timeB = b.NGAY ? new Date(b.NGAY).getTime() : 0;
     if (timeB !== timeA) return timeB - timeA;
     return (b.MasoDDH || '').localeCompare(a.MasoDDH || '');
   });
+}
 
-  filteredOrders = [...currentOrders];
+/**
+ * Xử lý tìm kiếm thời gian thực (hỗ trợ tiếng Việt không dấu & ngày lập qua matchSearchTerms)
+ */
+function handleOrderSearch(e) {
+  filterOrders(e.target.value);
+  currentPage = 1;
+  renderPaginatedTable();
+}
+
+function filterOrders(value) {
+  const query = (value || '').trim();
+
+  if (!query) {
+    sortOrders(currentOrders);
+    filteredOrders = [...currentOrders];
   } else {
     filteredOrders = currentOrders.filter(order => {
       const dateTerms = getDateSearchTerms(order.NGAY);
@@ -244,9 +255,41 @@ function handleOrderSearch(e) {
       return matchSearchTerms(source, query);
     });
   }
+}
 
-  currentPage = 1;
-  renderPaginatedTable();
+/**
+ * Tải lại danh sách đơn đặt hàng qua AJAX, giữ nguyên trang hiện tại và bộ lọc tìm kiếm
+ */
+async function reloadOrdersData({ keepSelectedCode = null } = {}) {
+  try {
+    const res = await apiRequest('/orders');
+    currentOrders = Array.isArray(res.data) ? [...res.data] : [];
+    sortOrders(currentOrders);
+
+    const searchInput = document.getElementById('orderSearchInput');
+    filterOrders(searchInput ? searchInput.value : '');
+    renderPaginatedTable();
+    updateOrderStatistics(currentOrders);
+    updateOrderUndoButton(res.undoState);
+
+    const targetCode = keepSelectedCode && currentOrders.some(o => o.MasoDDH === keepSelectedCode)
+      ? keepSelectedCode
+      : null;
+
+    if (targetCode) {
+      await selectOrderRow(targetCode);
+    } else if (filteredOrders.length > 0) {
+      const pageStart = (currentPage - 1) * pageSize;
+      const fallbackOrder = filteredOrders[pageStart] || filteredOrders[0];
+      await selectOrderRow(fallbackOrder.MasoDDH);
+    } else if (currentOrders.length > 0) {
+      await selectOrderRow(currentOrders[0].MasoDDH);
+    } else {
+      switchToCreateMode();
+    }
+  } catch (err) {
+    console.error('Lỗi khi tải lại danh sách đơn đặt hàng:', err);
+  }
 }
 
 /**
@@ -1324,9 +1367,7 @@ async function handleOrderFormSubmit(event) {
       const res = await apiRequest('/orders', 'POST', payload);
       showToast('success', res.message || 'Lập đơn đặt hàng thành công!');
       updateOrderUndoButton(res.undoState);
-      setTimeout(() => {
-        window.location.reload();
-      }, 700);
+      await reloadOrdersData({ keepSelectedCode: masoDDH });
     } else if (currentMode === 'EDIT') {
       // Gọi API Cập nhật đơn đặt hàng (PUT)
       const targetMasoDDH = selectedOrderCode || masoDDH;
@@ -1337,9 +1378,7 @@ async function handleOrderFormSubmit(event) {
       const res = await apiRequest(`/orders/${encodeURIComponent(targetMasoDDH)}`, 'PUT', payload);
       showToast('success', res.message || 'Cập nhật đơn đặt hàng thành công!');
       updateOrderUndoButton(res.undoState);
-      setTimeout(() => {
-        window.location.reload();
-      }, 700);
+      await reloadOrdersData({ keepSelectedCode: targetMasoDDH });
     }
   } catch (err) {
     if (btnSubmit) {
@@ -1373,9 +1412,7 @@ function handleDeleteOrder(masoDDH) {
         const res = await apiRequest(`/orders/${encodeURIComponent(masoDDH)}`, 'DELETE');
         showToast('success', res.message || 'Xóa đơn đặt hàng thành công!');
         updateOrderUndoButton(res.undoState);
-        setTimeout(() => {
-          window.location.reload();
-        }, 700);
+        await reloadOrdersData({ keepSelectedCode: null });
       } catch (err) {
         // Lỗi đã được apiRequest hiển thị qua showToast
       }
@@ -1419,9 +1456,8 @@ async function handleUndoOrderClick() {
     const res = await apiRequest('/orders/undo', 'POST');
     showToast('success', res.message || 'Phục hồi thao tác thành công!');
     updateOrderUndoButton(res.undoState);
-    setTimeout(() => {
-      window.location.reload();
-    }, 700);
+    const keepCode = res.masoDDH || res.data?.masoDDH || selectedOrderCode;
+    await reloadOrdersData({ keepSelectedCode: keepCode });
   } catch (err) {
     if (btn) btn.disabled = false;
   }

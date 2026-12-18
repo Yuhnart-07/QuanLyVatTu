@@ -15,18 +15,14 @@ BEGIN
 
     -- 1. Xác định Database User, MANV và Role
     DECLARE @LoginSid VARBINARY(85) = SUSER_SID(@Username);
-    DECLARE @DbUserName NVARCHAR(128) = NULL;
-    DECLARE @MANV INT = NULL;
+    DECLARE @DbUserName SYSNAME;
 
-    IF @LoginSid IS NOT NULL
-    BEGIN
-        SELECT @DbUserName = dp.name
-        FROM sys.database_principals dp
-        WHERE dp.sid = @LoginSid
-          AND dp.type = 'S';
-    END;
+    SELECT @DbUserName = dp.name
+    FROM sys.database_principals dp
+    WHERE dp.sid = @LoginSid
+      AND dp.type = 'S';
 
-    SET @MANV = TRY_CAST(@DbUserName AS INT);
+    DECLARE @MANV INT = TRY_CAST(@DbUserName AS INT);
 
     IF @MANV IS NULL
         THROW 50001, N'Không thể xác định mã nhân viên từ định danh tài khoản này.', 1;
@@ -60,7 +56,6 @@ BEGIN
         NguoiThucHien_MANV,
         NguoiThucHien_Username,
         VaiTroNguoiThucHien,
-        NgayThucHien,
         GhiChu
     )
     VALUES (
@@ -70,7 +65,6 @@ BEGIN
         @MANV,
         @Username,
         @Role,
-        GETDATE(),
         N'Chính chủ tự đổi mật mã cá nhân'
     );
 END;
