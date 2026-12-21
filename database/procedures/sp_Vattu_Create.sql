@@ -14,31 +14,14 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- Chuẩn hóa dữ liệu đầu vào
-    SET @MAVT = UPPER(RTRIM(LTRIM(@MAVT)));
-    SET @TENVT = RTRIM(LTRIM(@TENVT));
-    SET @DVT = RTRIM(LTRIM(@DVT));
+    SET @MAVT = UPPER(TRIM(@MAVT));
+    SET @TENVT = TRIM(@TENVT);
+    SET @DVT = TRIM(@DVT);
 
-    -- 1. Kiểm tra trùng khóa chính (PK)
-    IF EXISTS (SELECT 1 FROM dbo.Vattu WITH (INDEX=PK_Vattu) WHERE MAVT = @MAVT)
-    BEGIN
-        THROW 50001, N'Mã vật tư đã tồn tại trong hệ thống.', 1;
-        RETURN;
-    END
-
-    -- 2. Kiểm tra tên vật tư phải duy nhất 
-    IF EXISTS (SELECT 1 FROM dbo.Vattu WITH (INDEX=UQ_Vattu_TenVT) WHERE TENVT = @TENVT)
-    BEGIN
-        THROW 50001, N'Tên vật tư đã tồn tại trong hệ thống.', 1;
-        RETURN;
-    END
-
-    -- 3. Thêm mới bản ghi vào bảng Vattu
     INSERT INTO dbo.Vattu (MAVT, TENVT, DVT, Soluongton)
     VALUES (@MAVT, @TENVT, @DVT, ISNULL(@Soluongton, 0));
 
-    -- Trả về bản ghi vừa tạo trực tiếp từ biến 
-    SELECT 
+    SELECT
         RTRIM(@MAVT) AS MAVT,
         @TENVT AS TENVT,
         @DVT AS DVT,

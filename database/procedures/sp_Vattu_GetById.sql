@@ -11,9 +11,9 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SET @MAVT = UPPER(RTRIM(LTRIM(@MAVT)));
+    SET @MAVT = UPPER(TRIM(@MAVT));
 
-    SELECT 
+    SELECT
         RTRIM(vt.MAVT) AS MAVT,
         vt.TENVT,
         ISNULL(vt.DVT, N'') AS DVT,
@@ -23,9 +23,7 @@ BEGIN
             WHEN EXISTS (SELECT 1 FROM dbo.CTDDH ct WITH (INDEX=IX_CTDDH_MAVT) WHERE ct.MAVT = @MAVT)
               OR EXISTS (SELECT 1 FROM dbo.CTPN  ct WITH (INDEX=IX_CTPN_MAVT)  WHERE ct.MAVT = @MAVT)
               OR EXISTS (SELECT 1 FROM dbo.CTPX  ct WITH (INDEX=IX_CTPX_MAVT)  WHERE ct.MAVT = @MAVT)
-            THEN 1 
-            ELSE 0 
-        END AS DA_PHAT_SINH_GIAO_DICH
+            THEN 1 ELSE 0 END AS DA_PHAT_SINH_GIAO_DICH
     FROM dbo.Vattu vt WITH (INDEX=PK_Vattu)
     WHERE vt.MAVT = @MAVT;
 END;

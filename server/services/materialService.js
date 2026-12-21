@@ -6,6 +6,47 @@
 
 const materialRepository = require('../repositories/materialRepository');
 
+function getDuplicateConstraint(error) {
+  const number = error.number ?? error.originalError?.number ?? error.originalError?.info?.number;
+  const message = error.originalError?.info?.message ?? error.message ?? '';
+
+  if (number === 2627) {
+    return /^Violation of (?:PRIMARY KEY|UNIQUE KEY) constraint '([^']+)'\. Cannot insert duplicate key in object 'dbo\.Vattu'\./i.exec(message)?.[1];
+  }
+  if (number === 2601) {
+    return /^Cannot insert duplicate key row in object 'dbo\.Vattu' with unique index '([^']+)'\./i.exec(message)?.[1];
+  }
+}
+
+async function writeMaterial(operation, mavt, data) {
+  const creating = operation === 'create';
+  try {
+    return creating
+      ? await materialRepository.create(data)
+      : await materialRepository.update(mavt, data);
+  } catch (error) {
+    const constraint = getDuplicateConstraint(error);
+    let duplicateCode = creating && constraint === 'PK_Vattu';
+    if (!duplicateCode && constraint !== 'UQ_Vattu_TenVT') throw error;
+
+    if (creating && !duplicateCode) {
+      // Ưu tiên mã khi cả hai giá trị đã có. Chỉ tra cứu khi ghi bị từ chối.
+      try {
+        duplicateCode = Boolean(await materialRepository.getById(mavt));
+      } catch {
+        throw error;
+      }
+    }
+
+    const businessError = new Error(duplicateCode
+      ? 'Mã vật tư đã tồn tại trong hệ thống.'
+      : 'Tên vật tư đã tồn tại trong hệ thống.', { cause: error });
+    businessError.status = 400;
+    businessError.code = 'BUSINESS_RULE_VIOLATION';
+    throw businessError;
+  }
+}
+
 exports.getAllMaterials = async () => {
   return await materialRepository.getAll();
 };
@@ -21,7 +62,7 @@ exports.getMaterialById = async (mavt) => {
 };
 
 exports.createMaterial = async (data, session = null) => {
-  const result = await materialRepository.create(data);
+  const result = await writeMaterial('create', data.mavt, data);
 
   // Lưu vết phục hồi (Undo) 1 bước gần nhất vào phiên làm việc
   if (session) {
@@ -45,7 +86,7 @@ exports.updateMaterial = async (mavt, data, session = null) => {
     throw error;
   }
 
-  const result = await materialRepository.update(mavt, data);
+  const result = await writeMaterial('update', mavt, data);
 
   // Lưu vết phục hồi (Undo) 1 bước gần nhất vào phiên làm việc
   if (session) {
@@ -117,7 +158,7 @@ exports.undoMaterial = async (session) => {
 
     case 'UPDATE':
       // Hoàn tác thao tác Cập nhật -> Ghi đè lại dữ liệu cũ
-      await materialRepository.update(lastAction.data.mavt, lastAction.data);
+      await writeMaterial('update', lastAction.data.mavt, lastAction.data);
       undoResult = {
         action: 'UPDATE',
         message: `Đã hoàn tác: Khôi phục thông tin vật tư ${lastAction.data.tenvt}, mã ${lastAction.data.mavt}.`,
@@ -127,7 +168,7 @@ exports.undoMaterial = async (session) => {
 
     case 'DELETE':
       // Hoàn tác thao tác Xóa -> Tạo lại vật tư đã bị xóa
-      await materialRepository.create(lastAction.data);
+      await writeMaterial('create', lastAction.data.mavt, lastAction.data);
       undoResult = {
         action: 'DELETE',
         message: `Đã hoàn tác: Khôi phục lại vật tư đã xóa ${lastAction.data.tenvt}, mã ${lastAction.data.mavt}.`,

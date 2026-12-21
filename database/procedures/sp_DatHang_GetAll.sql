@@ -41,11 +41,6 @@ BEGIN
         FROM dbo.CTDDH ct WITH (INDEX = PK_CTDDH)
         LEFT JOIN DaNhap dn ON dn.MasoDDH = ct.MasoDDH AND dn.MAVT = ct.MAVT
         GROUP BY ct.MasoDDH
-    ),
-    CoPhieu AS (
-        -- Phiếu chưa có chi tiết vẫn khóa sửa và xóa đơn.
-        SELECT DISTINCT MasoDDH
-        FROM PN
     )
     SELECT
         d.MasoDDH,
@@ -68,7 +63,8 @@ BEGIN
         FROM dbo.Nhanvien WITH (INDEX = PK_Nhanvien)
     ) nv ON nv.MANV = d.MANV
     LEFT JOIN TongHop th ON th.MasoDDH = d.MasoDDH
-    LEFT JOIN CoPhieu cp ON cp.MasoDDH = d.MasoDDH
+    LEFT JOIN (SELECT DISTINCT MasoDDH FROM PN) cp
+        ON cp.MasoDDH = d.MasoDDH
     ORDER BY d.NGAY DESC, d.MasoDDH DESC;
 END;
 GO
