@@ -11,6 +11,14 @@ const { validateCreate, validateUpdate } = require('../validators/materialValida
 const materialRepository = require('../repositories/materialRepository');
 const materialService = require('../services/materialService');
 
+const originalProcedures = process.argv.includes('--original-sp');
+
+function isBlockedDelete(error, constraints) {
+  return originalProcedures
+    ? error.number === 50001 && error.message.includes('phát sinh trong chi tiết')
+    : error.number === 547 && constraints.some(name => error.message.includes(`"${name}"`));
+}
+
 let passedTests = 0;
 let totalTests = 0;
 
@@ -189,11 +197,12 @@ async function runTests() {
     // Test 2.5: Cập nhật thành công thông tin hợp lệ
     let updatedVt = null;
     try {
-      updatedVt = await materialRepository.update('VT99', {
+      await materialRepository.update('VT99', {
         tenvt: 'Ống nhựa Tiền Phong D110',
         dvt: 'Ống',
         soluongton: 60
       });
+      updatedVt = await materialRepository.getById('VT99');
     } catch (err) {
       console.error('Lỗi cập nhật VT99:', err.message);
     }
@@ -209,7 +218,7 @@ async function runTests() {
     try {
       await materialRepository.delete('TM01');
     } catch (err) {
-      br11TM01Caught = err.number === 50001 || err.message.includes('phát sinh trong chi tiết') || err.message.includes('giao dịch');
+      br11TM01Caught = isBlockedDelete(err, ['FK_CTDDH_Vattu', 'FK_CTPN_Vattu', 'FK_CTPX_Vattu']);
     }
     assert(br11TM01Caught, 'sp_Vattu_Delete chặn xóa TM01 vì đã có giao dịch kho (CTDDH/CTPN/CTPX)');
 
@@ -217,7 +226,7 @@ async function runTests() {
     try {
       await materialRepository.delete('TM02');
     } catch (err) {
-      br11TM02Caught = err.number === 50001 || err.message.includes('phát sinh trong chi tiết') || err.message.includes('giao dịch');
+      br11TM02Caught = isBlockedDelete(err, ['FK_CTDDH_Vattu', 'FK_CTPN_Vattu', 'FK_CTPX_Vattu']);
     }
     assert(br11TM02Caught, 'sp_Vattu_Delete chặn xóa TM02 vì đã có giao dịch kho');
 
@@ -225,7 +234,7 @@ async function runTests() {
     try {
       await materialRepository.delete('TM03');
     } catch (err) {
-      br11TM03Caught = err.number === 50001 || err.message.includes('phát sinh trong chi tiết') || err.message.includes('giao dịch');
+      br11TM03Caught = isBlockedDelete(err, ['FK_CTDDH_Vattu', 'FK_CTPN_Vattu']);
     }
     assert(br11TM03Caught, 'sp_Vattu_Delete chặn xóa TM03 vì đã có giao dịch kho');
 
@@ -308,7 +317,7 @@ async function runTests() {
     // -------------------------------------------------------------
     console.log('\n👉 [5/5] Kiểm thử Truy vấn danh sách và chi tiết...');
 
-    const allMaterials = await materialRepository.getAll();
+    const allMaterials = await materialService.getAllMaterials();
     assert(Array.isArray(allMaterials) && allMaterials.length >= 3,
       `sp_Vattu_GetAll trả về danh sách đầy đủ (${allMaterials.length} loại vật tư)`);
 

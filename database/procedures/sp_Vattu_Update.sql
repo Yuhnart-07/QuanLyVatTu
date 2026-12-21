@@ -14,32 +14,10 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SET @MAVT = UPPER(TRIM(@MAVT));
-    SET @TENVT = TRIM(@TENVT);
-    SET @DVT = TRIM(@DVT);
-
     UPDATE vt
     SET TENVT = @TENVT,
         DVT = @DVT,
         Soluongton = ISNULL(@Soluongton, vt.Soluongton)
-    FROM dbo.Vattu vt WITH (INDEX=PK_Vattu)
-    WHERE vt.MAVT = @MAVT;
-
-    -- Bảo toàn lỗi trùng tên khi Undo nhắm tới mã đã bị xóa.
-    IF @@ERROR = 0 AND @@ROWCOUNT = 0
-        IF EXISTS (SELECT 1 FROM dbo.Vattu WITH (INDEX=UQ_Vattu_TenVT) WHERE TENVT = @TENVT AND MAVT <> @MAVT)
-            THROW 50001, N'Tên vật tư đã tồn tại trong hệ thống.', 1;
-
-    SELECT
-        RTRIM(vt.MAVT) AS MAVT,
-        vt.TENVT,
-        vt.DVT,
-        vt.Soluongton,
-        CASE 
-            WHEN EXISTS (SELECT 1 FROM dbo.CTDDH ct WITH (INDEX=IX_CTDDH_MAVT) WHERE ct.MAVT = @MAVT)
-              OR EXISTS (SELECT 1 FROM dbo.CTPN  ct WITH (INDEX=IX_CTPN_MAVT)  WHERE ct.MAVT = @MAVT)
-              OR EXISTS (SELECT 1 FROM dbo.CTPX  ct WITH (INDEX=IX_CTPX_MAVT)  WHERE ct.MAVT = @MAVT)
-            THEN 1 ELSE 0 END AS DA_PHAT_SINH_GIAO_DICH
     FROM dbo.Vattu vt WITH (INDEX=PK_Vattu)
     WHERE vt.MAVT = @MAVT;
 END;
