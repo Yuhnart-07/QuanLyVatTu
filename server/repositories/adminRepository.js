@@ -14,7 +14,7 @@ const { getPool, sql } = require('../config/database');
 const DATABASE_NAME = env.DB.NAME || 'QLVT';
 const BACKUP_DIR = path.win32.normalize(
   process.env.DB_BACKUP_DIR ||
-  'C:\\Program Files\\Microsoft SQL Server\\MSSQL16.MSSQLSERVER\\MSSQL\\Backup\\QLVT'
+  'C:\\Program Files\\Microsoft SQL Server\\MSSQL17.MSSQLSERVER\\MSSQL\\Backup'
 );
 
 function quoteSqlIdentifier(value) {
