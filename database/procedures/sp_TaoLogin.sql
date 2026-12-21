@@ -26,7 +26,7 @@ BEGIN
                     + N', CHECK_POLICY = OFF;';
         EXEC sp_executesql @SqlCmd;
 
-        -- BƯỚC 2: Tạo Database User có tên là MANV
+        -- BƯỚC 2: Tạo Database User 
         SET @SqlCmd = N'CREATE USER ' + QUOTENAME(@DbUserName)
                     + N' FOR LOGIN ' + QUOTENAME(@LoginName) + N';';
         EXEC sp_executesql @SqlCmd;

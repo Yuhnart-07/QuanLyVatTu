@@ -11,23 +11,13 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SET @MAVT = UPPER(RTRIM(LTRIM(@MAVT)));
-
-    SELECT 
-        RTRIM(vt.MAVT) AS MAVT,
-        vt.TENVT,
-        ISNULL(vt.DVT, N'') AS DVT,
-        vt.Soluongton,
-        -- 1 nếu vật tư đã phát sinh trong CTDDH, CTPN, hoặc CTPX; 0 nếu chưa
-        CASE 
-            WHEN EXISTS (SELECT 1 FROM dbo.CTDDH ct WITH (INDEX=IX_CTDDH_MAVT) WHERE ct.MAVT = @MAVT)
-              OR EXISTS (SELECT 1 FROM dbo.CTPN  ct WITH (INDEX=IX_CTPN_MAVT)  WHERE ct.MAVT = @MAVT)
-              OR EXISTS (SELECT 1 FROM dbo.CTPX  ct WITH (INDEX=IX_CTPX_MAVT)  WHERE ct.MAVT = @MAVT)
-            THEN 1 
-            ELSE 0 
-        END AS DA_PHAT_SINH_GIAO_DICH
-    FROM dbo.Vattu vt WITH (INDEX=PK_Vattu)
-    WHERE vt.MAVT = @MAVT;
+    SELECT
+        RTRIM(MAVT) AS MAVT,
+        TENVT,
+        ISNULL(DVT, N'') AS DVT,
+        Soluongton
+    FROM dbo.Vattu WITH (INDEX=PK_Vattu)
+    WHERE MAVT = @MAVT;
 END;
 GO
 

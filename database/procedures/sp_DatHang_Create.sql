@@ -43,7 +43,7 @@ BEGIN
         COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
-        IF @@TRANCOUNT > 0
+        IF XACT_STATE() <> 0
             ROLLBACK TRANSACTION;
 
         THROW;

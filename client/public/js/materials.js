@@ -8,6 +8,7 @@
  */
 
 // Biến lưu danh sách vật tư và trạng thái phân trang trên giao diện
+const MAX_MATERIAL_STOCK = 2147483647;
 let currentMaterials = [];
 let filteredMaterials = [];
 let currentPage = 1;
@@ -653,6 +654,10 @@ async function handleMaterialSubmit(e, action, mavt = null) {
 
   if (!Number.isInteger(soluongton) || soluongton < 0) {
     showToast('warning', 'Số lượng tồn kho phải là số nguyên không âm.');
+    return;
+  }
+  if (soluongton > MAX_MATERIAL_STOCK) {
+    showToast('warning', 'Số lượng tồn kho tối đa 2.147.483.647.');
     return;
   }
 

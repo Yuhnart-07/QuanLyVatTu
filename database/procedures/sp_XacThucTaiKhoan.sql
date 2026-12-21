@@ -10,16 +10,15 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    -- 1. Lấy chính xác Login Name và SID đang mở kết nối hiện tại
+    -- 1. Lấy chính xác Login Name mở kết nối hiện tại
     DECLARE @LoginName NVARCHAR(128) = SUSER_SNAME();
-    DECLARE @LoginSid VARBINARY(85) = SUSER_SID();
-
+   
     -- 2. Tìm Database User theo SID
     DECLARE @DbUserName NVARCHAR(128);
 
     SELECT @DbUserName = dp.name
     FROM sys.database_principals dp
-    WHERE dp.sid = @LoginSid
+    WHERE dp.sid = SUSER_SID()
       AND dp.type = 'S';
 
     IF @DbUserName IS NULL

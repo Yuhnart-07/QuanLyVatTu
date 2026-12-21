@@ -1,6 +1,8 @@
 const Joi = require('joi');
 const { validateWithSchema } = require('./joiHelper');
 
+const MAX_STOCK = 2147483647;
+
 const FIELD_ERROR_CODES = {
   mavt: 'INVALID_MAVT',
   tenvt: 'INVALID_TENVT',
@@ -12,6 +14,7 @@ module.exports.validateCreate = (req, res, next) => {
   const schema = Joi.object({
     mavt: Joi.string()
       .trim()
+      .uppercase()
       .max(4)
       .required()
       .messages({
@@ -40,11 +43,13 @@ module.exports.validateCreate = (req, res, next) => {
     soluongton: Joi.number()
       .integer()
       .min(0)
+      .max(MAX_STOCK)
       .allow('', null)
       .messages({
         'number.base': 'Số lượng tồn kho phải là số nguyên không âm!',
         'number.integer': 'Số lượng tồn kho phải là số nguyên không âm!',
-        'number.min': 'Số lượng tồn kho phải là số nguyên không âm!'
+        'number.min': 'Số lượng tồn kho phải là số nguyên không âm!',
+        'number.max': 'Số lượng tồn kho tối đa 2.147.483.647!'
       })
   }).unknown(true);
 
@@ -78,11 +83,13 @@ module.exports.validateUpdate = (req, res, next) => {
     soluongton: Joi.number()
       .integer()
       .min(0)
+      .max(MAX_STOCK)
       .allow('', null)
       .messages({
         'number.base': 'Số lượng tồn kho phải là số nguyên không âm!',
         'number.integer': 'Số lượng tồn kho phải là số nguyên không âm!',
-        'number.min': 'Số lượng tồn kho phải là số nguyên không âm!'
+        'number.min': 'Số lượng tồn kho phải là số nguyên không âm!',
+        'number.max': 'Số lượng tồn kho tối đa 2.147.483.647!'
       })
   }).unknown(true);
 

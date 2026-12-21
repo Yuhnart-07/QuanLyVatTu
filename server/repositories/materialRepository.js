@@ -6,14 +6,46 @@
 
 const { getPool, sql } = require('../config/database');
 
-exports.getAll = async () => {
+async function runTransaction(work) {
   const pool = await getPool();
+  const tx = pool.transaction();
+  let rolledBack = false;
+  tx.once('rollback', () => { rolledBack = true; });
+  await tx.begin(sql.ISOLATION_LEVEL.REPEATABLE_READ);
+  try {
+    const result = await work(tx);
+    await tx.commit();
+    return result;
+  } catch (error) {
+    if (!rolledBack) {
+      try {
+        await tx.rollback();
+      } catch (rollbackError) {
+        if (!rolledBack) console.error('Không thể rollback giao dịch vật tư:', rollbackError);
+      }
+    }
+    throw error;
+  }
+}
+
+exports.withTransaction = async (work) => {
+  try {
+    return await runTransaction(work);
+  } catch (error) {
+    // SQL Server đã rollback giao dịch bị chọn làm nạn nhân deadlock.
+    if (error.number !== 1205) throw error;
+    return runTransaction(work);
+  }
+};
+
+exports.getAll = async (tx) => {
+  const pool = tx || await getPool();
   const result = await pool.request().execute('sp_Vattu_GetAll');
   return result.recordset;
 };
 
-exports.getById = async (mavt) => {
-  const pool = await getPool();
+exports.getById = async (mavt, tx) => {
+  const pool = tx || await getPool();
   const cleanMavt = mavt ? mavt.trim().toUpperCase() : '';
   const result = await pool.request()
     .input('MAVT', sql.NChar(4), cleanMavt)
@@ -30,18 +62,24 @@ exports.create = async ({ mavt, tenvt, dvt, soluongton }) => {
     ? parseInt(soluongton, 10) 
     : 0;
 
-  const result = await pool.request()
+  await pool.request()
     .input('MAVT', sql.NChar(4), cleanMavt)
     .input('TENVT', sql.NVarChar(30), cleanTenvt)
     .input('DVT', sql.NVarChar(15), cleanDvt)
     .input('Soluongton', sql.Int, sl)
     .execute('sp_Vattu_Create');
 
-  return result.recordset[0] || { mavt: cleanMavt, tenvt: cleanTenvt, dvt: cleanDvt, soluongton: sl };
+  return {
+    MAVT: cleanMavt,
+    TENVT: cleanTenvt,
+    DVT: cleanDvt,
+    Soluongton: sl,
+    DA_PHAT_SINH_GIAO_DICH: 0
+  };
 };
 
-exports.update = async (mavt, { tenvt, dvt, soluongton }) => {
-  const pool = await getPool();
+exports.update = async (mavt, { tenvt, dvt, soluongton }, tx) => {
+  const pool = tx || await getPool();
   const cleanMavt = mavt ? mavt.trim().toUpperCase() : '';
   const cleanTenvt = tenvt ? tenvt.trim() : '';
   const cleanDvt = dvt ? dvt.trim() : '';
@@ -49,18 +87,16 @@ exports.update = async (mavt, { tenvt, dvt, soluongton }) => {
     ? parseInt(soluongton, 10) 
     : null;
 
-  const result = await pool.request()
+  await pool.request()
     .input('MAVT', sql.NChar(4), cleanMavt)
     .input('TENVT', sql.NVarChar(30), cleanTenvt)
     .input('DVT', sql.NVarChar(15), cleanDvt)
     .input('Soluongton', sql.Int, sl)
     .execute('sp_Vattu_Update');
-
-  return result.recordset[0] || { mavt: cleanMavt, tenvt: cleanTenvt, dvt: cleanDvt, soluongton: sl };
 };
 
-exports.delete = async (mavt) => {
-  const pool = await getPool();
+exports.delete = async (mavt, tx) => {
+  const pool = tx || await getPool();
   const cleanMavt = mavt ? mavt.trim().toUpperCase() : '';
   await pool.request()
     .input('MAVT', sql.NChar(4), cleanMavt)
